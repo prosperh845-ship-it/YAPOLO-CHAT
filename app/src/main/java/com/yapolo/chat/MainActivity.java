@@ -7,23 +7,38 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
+import android.text.InputType;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.firebase.FirebaseException;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.AuthResult;
+import com.google.firebase.auth.PhoneAuthCredential;
+import com.google.firebase.auth.PhoneAuthOptions;
+import com.google.firebase.auth.PhoneAuthProvider;
+
+import java.util.concurrent.TimeUnit;
+
 public class MainActivity extends Activity {
+
+    private FirebaseAuth auth;
+    private EditText phoneInput;
+    private EditText codeInput;
+    private TextView status;
+    private Button sendButton;
+    private Button verifyButton;
+
+    private String verificationId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getWindow().setStatusBarColor(Color.rgb(255, 255, 255));
-        getWindow().setNavigationBarColor(Color.rgb(255, 255, 255));
-        getWindow().getDecorView().setSystemUiVisibility(
-            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        );
+        auth = FirebaseAuth.getInstance();
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -43,59 +58,170 @@ public class MainActivity extends Activity {
         welcome.setTextSize(21);
         welcome.setTextColor(Color.BLACK);
         welcome.setGravity(Gravity.CENTER);
-        welcome.setPadding(0, 35, 0, 10);
+        welcome.setPadding(0, 30, 0, 10);
 
         TextView instruction = new TextView(this);
         instruction.setText("Enter your phone number to continue");
         instruction.setTextSize(15);
         instruction.setTextColor(Color.DKGRAY);
         instruction.setGravity(Gravity.CENTER);
-        instruction.setPadding(0, 5, 0, 25);
+        instruction.setPadding(0, 5, 0, 20);
 
-        EditText phone = new EditText(this);
-        phone.setHint("Phone number (e.g. 61234567)");
-        phone.setInputType(3);
-        phone.setSingleLine(true);
-        phone.setTextSize(17);
-        phone.setPadding(18, 12, 18, 12);
+        phoneInput = new EditText(this);
+        phoneInput.setHint("+257XXXXXXXX");
+        phoneInput.setInputType(InputType.TYPE_CLASS_PHONE);
+        phoneInput.setSingleLine(true);
+        phoneInput.setTextSize(17);
 
-        Button continueButton = new Button(this);
-        continueButton.setText("CONTINUE");
-        continueButton.setTextColor(Color.WHITE);
-        continueButton.setBackgroundTintList(
-            android.content.res.ColorStateList.valueOf(
-                Color.rgb(22, 163, 74)
-            )
-        );
+        sendButton = new Button(this);
+        sendButton.setText("CONTINUE");
 
-        continueButton.setOnClickListener(v -> {
-            String number = phone.getText().toString().trim();
+        codeInput = new EditText(this);
+        codeInput.setHint("Enter verification code");
+        codeInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        codeInput.setSingleLine(true);
+        codeInput.setVisibility(View.GONE);
 
-            if (number.isEmpty()) {
-                phone.setError("Enter your phone number");
-            } else {
-                Toast.makeText(
-                    this,
-                    "Phone number entered. SMS login will be connected next.",
-                    Toast.LENGTH_LONG
-                ).show();
-            }
-        });
+        verifyButton = new Button(this);
+        verifyButton.setText("VERIFY CODE");
+        verifyButton.setVisibility(View.GONE);
+
+        status = new TextView(this);
+        status.setText("");
+        status.setTextColor(Color.DKGRAY);
+        status.setTextSize(14);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, 15, 0, 0);
+
+        TextView notice = new TextView(this);
+        notice.setText("Your phone number is used for account verification.");
+        notice.setTextColor(Color.GRAY);
+        notice.setTextSize(12);
+        notice.setGravity(Gravity.CENTER);
+        notice.setPadding(0, 20, 0, 0);
 
         layout.addView(logo);
         layout.addView(welcome);
         layout.addView(instruction);
-        layout.addView(phone,
-            new LinearLayout.LayoutParams(
-                -1, -2
-            )
-        );
-
-        LinearLayout.LayoutParams buttonParams =
-            new LinearLayout.LayoutParams(-1, -2);
-        buttonParams.topMargin = 25;
-        layout.addView(continueButton, buttonParams);
+        layout.addView(phoneInput);
+        layout.addView(sendButton);
+        layout.addView(codeInput);
+        layout.addView(verifyButton);
+        layout.addView(status);
+        layout.addView(notice);
 
         setContentView(layout);
+
+        sendButton.setOnClickListener(v -> sendVerificationCode());
+
+        verifyButton.setOnClickListener(v -> verifyCode());
+    }
+
+    private void sendVerificationCode() {
+
+        String phone = phoneInput.getText().toString().trim();
+        phone = phone.replace(" ", "").replace("-", "");
+
+        if (phone.isEmpty()) {
+            phoneInput.setError("Enter phone number");
+            return;
+        }
+
+        if (!phone.startsWith("+")) {
+            phone = "+257" + phone;
+        }
+
+        final String finalPhone = phone;
+
+        sendButton.setEnabled(false);
+        status.setText("Connecting to Firebase...");
+
+        PhoneAuthOptions options =
+            PhoneAuthOptions.newBuilder(auth)
+                .setPhoneNumber(finalPhone)
+                .setTimeout(60L, TimeUnit.SECONDS)
+                .setActivity(this)
+                .setCallbacks(new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+
+                    @Override
+                    public void onVerificationCompleted(
+                        PhoneAuthCredential credential) {
+                        signIn(credential);
+                    }
+
+                    @Override
+                    public void onVerificationFailed(
+                        FirebaseException e) {
+                        sendButton.setEnabled(true);
+                        status.setText("Verification error: " + e.getMessage());
+                    }
+
+                    @Override
+                    public void onCodeSent(
+                        String id,
+                        PhoneAuthProvider.ForceResendingToken token) {
+
+                        verificationId = id;
+
+                        codeInput.setVisibility(View.VISIBLE);
+                        verifyButton.setVisibility(View.VISIBLE);
+
+                        sendButton.setEnabled(true);
+                        status.setText("Enter your test verification code.");
+                    }
+
+                    @Override
+                    public void onCodeAutoRetrievalTimeOut(String id) {
+                        status.setText("Enter the verification code manually.");
+                    }
+                })
+                .build();
+
+        PhoneAuthProvider.verifyPhoneNumber(options);
+    }
+
+    private void verifyCode() {
+
+        String code = codeInput.getText().toString().trim();
+
+        if (verificationId == null) {
+            status.setText("Request a verification code first.");
+            return;
+        }
+
+        if (code.isEmpty()) {
+            codeInput.setError("Enter verification code");
+            return;
+        }
+
+        PhoneAuthCredential credential =
+            PhoneAuthProvider.getCredential(verificationId, code);
+
+        signIn(credential);
+    }
+
+    private void signIn(PhoneAuthCredential credential) {
+
+        status.setText("Checking verification code...");
+
+        auth.signInWithCredential(credential)
+            .addOnCompleteListener(this, task -> {
+
+                if (task.isSuccessful()) {
+                    status.setText("Phone verified successfully!");
+                    Toast.makeText(
+                        this,
+                        "Welcome to YAPOLO CHAT!",
+                        Toast.LENGTH_LONG
+                    ).show();
+
+                } else {
+                    String message = task.getException() != null
+                        ? task.getException().getMessage()
+                        : "Verification failed";
+
+                    status.setText(message);
+                }
+            });
     }
 }
