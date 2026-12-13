@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "797820820959",
+    "project_id": "yapolo-chat",
+    "storage_bucket": "yapolo-chat.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:797820820959:android:6f6a70c1e1c7b67895786a",
+        "android_client_info": {
+          "package_name": "com.yapolo.chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDgL-DsxnvCECyugSfyQWxu0FBELduyb8Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
