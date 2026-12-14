@@ -15,8 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import androidx.appcompat.app.AppCompatActivity;
-
 import com.google.firebase.FirebaseException;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
@@ -29,7 +27,7 @@ import com.google.firebase.firestore.FieldValue;
 
 import java.util.concurrent.TimeUnit;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
@@ -79,7 +77,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(scroll);
     }
 
-    private TextView makeTitle(String text) {
+    private void makeTitle(String text) {
         TextView title = new TextView(this);
         title.setText(text);
         title.setTextSize(27);
@@ -87,7 +85,6 @@ public class MainActivity extends AppCompatActivity {
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, 20, 0, 30);
         layout.addView(title);
-        return title;
     }
 
     private EditText makeInput(String hint) {
@@ -248,15 +245,13 @@ public class MainActivity extends AppCompatActivity {
                 .get()
                 .addOnSuccessListener(document -> {
                     if (document.exists()) {
-                        showWelcome(
-                                document.getString("username"));
+                        showWelcome(document.getString("username"));
                     } else {
                         showCreateProfile();
                     }
                 })
                 .addOnFailureListener(e -> {
-                    status.setText(
-                            "FIRESTORE ERROR: " + e.getMessage());
+                    status.setText("FIRESTORE ERROR: " + e.getMessage());
 
                     Button retry = makeButton("TRY AGAIN");
                     retry.setOnClickListener(v -> checkProfile());
@@ -276,12 +271,14 @@ public class MainActivity extends AppCompatActivity {
         usernameInput = makeInput("Username (3-20 characters)");
 
         photoView = new ImageView(this);
+
         LinearLayout.LayoutParams imageParams =
                 new LinearLayout.LayoutParams(250, 250);
+
         imageParams.gravity = Gravity.CENTER;
         photoView.setLayoutParams(imageParams);
-        photoView.setImageResource(
-                android.R.drawable.ic_menu_camera);
+        photoView.setImageResource(android.R.drawable.ic_menu_camera);
+
         layout.addView(photoView);
 
         Button photoButton = makeButton("CHOOSE PROFILE PHOTO");
@@ -334,8 +331,7 @@ public class MainActivity extends AppCompatActivity {
                     showWelcome(username);
                 })
                 .addOnFailureListener(e -> {
-                    status.setText(
-                            "SAVE ERROR: " + e.getMessage());
+                    status.setText("SAVE ERROR: " + e.getMessage());
                 });
     }
 
