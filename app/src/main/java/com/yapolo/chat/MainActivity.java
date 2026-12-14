@@ -3,394 +3,385 @@ package com.yapolo.chat;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.*;
-import android.text.InputType;
-import android.content.Intent;
-import android.net.Uri;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.firebase.FirebaseException;
 import com.google.firebase.FirebaseApp;
-import com.google.firebase.auth.*;
+import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.auth.FirebaseUser;
+import com.google.firebase.auth.PhoneAuthCredential;
+import com.google.firebase.auth.PhoneAuthOptions;
+import com.google.firebase.auth.PhoneAuthProvider;
 import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
 
-    private EditText phoneInput, codeInput, usernameInput;
+    private EditText phoneInput;
+    private EditText codeInput;
+    private EditText usernameInput;
+
     private TextView status;
-    private Button sendButton, verifyButton, saveButton, photoButton;
-    private ImageView profileImage;
+    private ImageView photoView;
 
     private String verificationId;
+    private String verifiedPhone;
     private Uri selectedPhotoUri;
 
     private LinearLayout layout;
 
-    private int green = Color.rgb(22, 163, 74);
+    private static final int PICK_IMAGE = 100;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        try {
-            FirebaseApp.initializeApp(this);
-            auth = FirebaseAuth.getInstance();
-            db = FirebaseFirestore.getInstance();
+        FirebaseApp.initializeApp(this);
 
-            if (auth.getCurrentUser() != null) {
-                checkProfile();
-            } else {
-                showLoginScreen();
-            }
+        auth = FirebaseAuth.getInstance();
+        db = FirebaseFirestore.getInstance();
 
-        } catch (Exception e) {
-            Toast.makeText(this, "Startup error: " + e.getMessage(),
-                    Toast.LENGTH_LONG).show();
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user != null) {
+            checkProfile();
+        } else {
+            showLogin();
         }
     }
 
     private void setupLayout() {
+        ScrollView scroll = new ScrollView(this);
+
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(28, 30, 28, 30);
-        layout.setBackgroundColor(Color.WHITE);
+        layout.setPadding(35, 45, 35, 35);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+
+        scroll.addView(layout);
+        setContentView(scroll);
     }
 
-    private TextView makeText(String value, int size, int color) {
-        TextView text = new TextView(this);
-        text.setText(value);
-        text.setTextSize(size);
-        text.setTextColor(color);
-        text.setGravity(Gravity.CENTER);
-        return text;
+    private TextView makeTitle(String text) {
+        TextView title = new TextView(this);
+        title.setText(text);
+        title.setTextSize(27);
+        title.setTextColor(Color.BLACK);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, 20, 0, 30);
+        layout.addView(title);
+        return title;
     }
 
-    private void showLoginScreen() {
+    private EditText makeInput(String hint) {
+        EditText input = new EditText(this);
+        input.setHint(hint);
+        input.setTextSize(16);
+        input.setPadding(20, 15, 20, 15);
+        layout.addView(input);
+        return input;
+    }
 
+    private Button makeButton(String text) {
+        Button button = new Button(this);
+        button.setText(text);
+        layout.addView(button);
+        return button;
+    }
+
+    private void makeStatus() {
+        status = new TextView(this);
+        status.setTextSize(15);
+        status.setTextColor(Color.BLUE);
+        status.setPadding(10, 20, 10, 20);
+        layout.addView(status);
+    }
+
+    private void showLogin() {
         setupLayout();
 
-        TextView logo = makeText("YAPOLO CHAT", 30, green);
-        TextView welcome = makeText("Welcome to YAPOLO CHAT", 21,
-                Color.BLACK);
+        makeTitle("YAPOLO CHAT");
 
-        phoneInput = new EditText(this);
-        phoneInput.setHint("+257XXXXXXXX");
-        phoneInput.setInputType(InputType.TYPE_CLASS_PHONE);
+        TextView info = new TextView(this);
+        info.setText("Injiza numero ya telefone yawe kugira winjire.");
+        info.setTextSize(16);
+        layout.addView(info);
 
-        sendButton = new Button(this);
-        sendButton.setText("CONTINUE");
+        phoneInput = makeInput("Urugero: +257XXXXXXXX");
 
-        codeInput = new EditText(this);
-        codeInput.setHint("Verification code");
-        codeInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        Button continueButton = makeButton("CONTINUE");
+
+        codeInput = makeInput("Injiza SMS verification code");
+
+        Button verifyButton = makeButton("VERIFY");
+
+        makeStatus();
+
         codeInput.setVisibility(View.GONE);
-
-        verifyButton = new Button(this);
-        verifyButton.setText("VERIFY CODE");
         verifyButton.setVisibility(View.GONE);
 
-        status = makeText("", 14, Color.DKGRAY);
+        continueButton.setOnClickListener(v -> {
+            String phone = phoneInput.getText().toString().trim();
 
-        layout.addView(logo);
-        layout.addView(welcome);
-        layout.addView(phoneInput);
-        layout.addView(sendButton);
-        layout.addView(codeInput);
-        layout.addView(verifyButton);
-        layout.addView(status);
+            if (phone.isEmpty() || !phone.startsWith("+")) {
+                status.setText("Injiza numero yuzuye itangurwa na +257.");
+                return;
+            }
 
-        setContentView(layout);
+            verifiedPhone = phone;
+            sendVerificationCode(phone, codeInput, verifyButton);
+        });
 
-        sendButton.setOnClickListener(v -> sendVerificationCode());
-        verifyButton.setOnClickListener(v -> verifyCode());
+        verifyButton.setOnClickListener(v -> {
+            String code = codeInput.getText().toString().trim();
+
+            if (verificationId == null || code.isEmpty()) {
+                status.setText("Injiza code waronse kuri SMS.");
+                return;
+            }
+
+            PhoneAuthCredential credential =
+                    PhoneAuthProvider.getCredential(verificationId, code);
+
+            signIn(credential);
+        });
     }
 
-    private void sendVerificationCode() {
+    private void sendVerificationCode(
+            String phone,
+            EditText codeField,
+            Button verifyButton) {
 
-        String phone = phoneInput.getText().toString().trim()
-                .replace(" ", "").replace("-", "");
+        status.setText("Turiko turarungika SMS...");
 
-        if (phone.isEmpty()) {
-            phoneInput.setError("Enter phone number");
-            return;
-        }
+        PhoneAuthOptions options =
+                PhoneAuthOptions.newBuilder(auth)
+                        .setPhoneNumber(phone)
+                        .setTimeout(60L, TimeUnit.SECONDS)
+                        .setActivity(this)
+                        .setCallbacks(
+                                new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
 
-        if (!phone.startsWith("+")) {
-            phone = "+257" + phone;
-        }
+                                    @Override
+                                    public void onVerificationCompleted(
+                                            PhoneAuthCredential credential) {
+                                        status.setText("Numero yemejwe. Turiko turinjira...");
+                                        signIn(credential);
+                                    }
 
-        sendButton.setEnabled(false);
-        status.setText("Connecting to Firebase...");
+                                    @Override
+                                    public void onVerificationFailed(
+                                            FirebaseException e) {
+                                        status.setText(
+                                                "VERIFICATION ERROR: " + e.getMessage());
+                                    }
 
-        PhoneAuthOptions options = PhoneAuthOptions.newBuilder(auth)
-                .setPhoneNumber(phone)
-                .setTimeout(60L, TimeUnit.SECONDS)
-                .setActivity(this)
-                .setCallbacks(
-                        new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                                    @Override
+                                    public void onCodeSent(
+                                            String id,
+                                            PhoneAuthProvider.ForceResendingToken token) {
+                                        verificationId = id;
 
-                    @Override
-                    public void onVerificationCompleted(
-                            PhoneAuthCredential credential) {
-                        signIn(credential);
-                    }
+                                        codeField.setVisibility(View.VISIBLE);
+                                        verifyButton.setVisibility(View.VISIBLE);
 
-                    @Override
-                    public void onVerificationFailed(FirebaseException e) {
-                        sendButton.setEnabled(true);
-                        status.setText("Verification error: " +
-                                e.getMessage());
-                    }
-
-                    @Override
-                    public void onCodeSent(
-                            String id,
-                            PhoneAuthProvider.ForceResendingToken token) {
-
-                        verificationId = id;
-                        codeInput.setVisibility(View.VISIBLE);
-                        verifyButton.setVisibility(View.VISIBLE);
-                        sendButton.setEnabled(true);
-                        status.setText("Enter your verification code.");
-                    }
-
-                    @Override
-                    public void onCodeAutoRetrievalTimeOut(String id) {
-                        status.setText("Enter code manually.");
-                    }
-                }).build();
+                                        status.setText(
+                                                "SMS yarungitswe. Injiza code waronse.");
+                                    }
+                                })
+                        .build();
 
         PhoneAuthProvider.verifyPhoneNumber(options);
     }
 
-    private void verifyCode() {
-
-        String code = codeInput.getText().toString().trim();
-
-        if (verificationId == null || code.isEmpty()) {
-            status.setText("Request a code first.");
-            return;
-        }
-
-        PhoneAuthCredential credential =
-                PhoneAuthProvider.getCredential(verificationId, code);
-
-        signIn(credential);
-    }
-
     private void signIn(PhoneAuthCredential credential) {
+        status.setText("Turiko turagenzura code...");
 
         auth.signInWithCredential(credential)
                 .addOnCompleteListener(this, task -> {
-
                     if (task.isSuccessful()) {
+                        status.setText("Phone verified successfully!");
                         checkProfile();
                     } else {
-                        status.setText("Sign-in error: " +
-                                task.getException().getMessage());
+                        String message = task.getException() == null
+                                ? "Unknown error"
+                                : task.getException().getMessage();
+
+                        status.setText("LOGIN ERROR: " + message);
                     }
                 });
     }
 
     private void checkProfile() {
-
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
-            showLoginScreen();
+            showLogin();
             return;
         }
 
-        status = makeText("Checking profile...", 16, Color.DKGRAY);
         setupLayout();
-        layout.addView(status);
-        setContentView(layout);
+        makeTitle("YAPOLO CHAT");
+        makeStatus();
+
+        status.setText("Turiko turarondera umwirondoro wawe...");
 
         db.collection("users")
                 .document(user.getUid())
                 .get()
                 .addOnSuccessListener(document -> {
-
                     if (document.exists()) {
-                        String username = document.getString("username");
-                        showWelcomeScreen(username);
+                        showWelcome(
+                                document.getString("username"));
                     } else {
                         showCreateProfile();
                     }
                 })
                 .addOnFailureListener(e -> {
+                    status.setText(
+                            "FIRESTORE ERROR: " + e.getMessage());
 
-                    Toast.makeText(this,
-                            "Database error: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show();
-
-                    showCreateProfile();
+                    Button retry = makeButton("TRY AGAIN");
+                    retry.setOnClickListener(v -> checkProfile());
                 });
     }
 
     private void showCreateProfile() {
-
         setupLayout();
 
-        TextView title = makeText("CREATE PROFILE", 26, green);
-        TextView description = makeText(
-                "Choose your username and profile photo",
-                16, Color.DKGRAY);
+        makeTitle("CREATE YOUR PROFILE");
 
-        profileImage = new ImageView(this);
-        profileImage.setImageResource(
-                android.R.drawable.ic_menu_camera);
-        profileImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        TextView info = new TextView(this);
+        info.setText("Hitamwo izina n'ifoto yawe.");
+        info.setTextSize(16);
+        layout.addView(info);
 
+        usernameInput = makeInput("Username (3-20 characters)");
+
+        photoView = new ImageView(this);
         LinearLayout.LayoutParams imageParams =
-                new LinearLayout.LayoutParams(180, 180);
+                new LinearLayout.LayoutParams(250, 250);
         imageParams.gravity = Gravity.CENTER;
-        imageParams.setMargins(0, 20, 0, 20);
+        photoView.setLayoutParams(imageParams);
+        photoView.setImageResource(
+                android.R.drawable.ic_menu_camera);
+        layout.addView(photoView);
 
-        profileImage.setLayoutParams(imageParams);
+        Button photoButton = makeButton("CHOOSE PROFILE PHOTO");
 
-        photoButton = new Button(this);
-        photoButton.setText("CHOOSE PROFILE PHOTO");
+        makeStatus();
 
-        usernameInput = new EditText(this);
-        usernameInput.setHint("Choose your username");
-        usernameInput.setSingleLine(true);
+        photoButton.setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.setType("image/*");
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(intent, PICK_IMAGE);
+        });
 
-        usernameInput.setInputType(
-                InputType.TYPE_CLASS_TEXT |
-                InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-
-        saveButton = new Button(this);
-        saveButton.setText("SAVE PROFILE");
-
-        status = makeText("", 14, Color.DKGRAY);
-
-        layout.addView(title);
-        layout.addView(description);
-        layout.addView(profileImage);
-        layout.addView(photoButton);
-        layout.addView(usernameInput);
-        layout.addView(saveButton);
-        layout.addView(status);
-
-        setContentView(layout);
-
-        photoButton.setOnClickListener(v -> choosePhoto());
+        Button saveButton = makeButton("SAVE PROFILE");
 
         saveButton.setOnClickListener(v -> saveProfile());
     }
 
-    private void choosePhoto() {
-
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.setType("image/*");
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION |
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-
-        startActivityForResult(intent, 100);
-    }
-
-    @Override
-    protected void onActivityResult(
-            int requestCode, int resultCode, Intent data) {
-
-        super.onActivityResult(requestCode, resultCode, data);
-
-        if (requestCode == 100 && resultCode == RESULT_OK
-                && data != null) {
-
-            selectedPhotoUri = data.getData();
-
-            if (selectedPhotoUri != null) {
-                try {
-                    getContentResolver().takePersistableUriPermission(
-                            selectedPhotoUri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                } catch (Exception ignored) { }
-
-                profileImage.setImageURI(selectedPhotoUri);
-            }
-        }
-    }
-
     private void saveProfile() {
+        String username =
+                usernameInput.getText().toString().trim();
+
+        if (!username.matches("[A-Za-z0-9_]{3,20}")) {
+            status.setText(
+                    "Username ibe hagati y'inyuguti 3 na 20. Koresha inyuguti, imibare canke _ gusa.");
+            return;
+        }
 
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
-            showLoginScreen();
+            status.setText("Subira winjire muri application.");
             return;
         }
 
-        String username = usernameInput.getText().toString().trim();
+        status.setText("Turiko turabika umwirondoro...");
 
-        if (!username.matches("[A-Za-z0-9_]{3,20}")) {
-            usernameInput.setError(
-                    "Use 3-20 letters, numbers or underscore");
-            return;
-        }
-
-        saveButton.setEnabled(false);
-        status.setText("Saving your profile...");
-
-        Map<String, Object> profile = new HashMap<>();
+        java.util.Map<String, Object> profile =
+                new java.util.HashMap<>();
 
         profile.put("uid", user.getUid());
         profile.put("username", username);
         profile.put("phoneNumber", user.getPhoneNumber());
-        profile.put("createdAt",
-                com.google.firebase.firestore.FieldValue.serverTimestamp());
+        profile.put("createdAt", FieldValue.serverTimestamp());
 
         db.collection("users")
                 .document(user.getUid())
                 .set(profile)
                 .addOnSuccessListener(unused -> {
-                    showWelcomeScreen(username);
+                    showWelcome(username);
                 })
                 .addOnFailureListener(e -> {
-                    saveButton.setEnabled(true);
-                    status.setText("Save error: " + e.getMessage());
+                    status.setText(
+                            "SAVE ERROR: " + e.getMessage());
                 });
     }
 
-    private void showWelcomeScreen(String username) {
+    @Override
+    protected void onActivityResult(
+            int requestCode,
+            int resultCode,
+            Intent data) {
 
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == PICK_IMAGE
+                && resultCode == Activity.RESULT_OK
+                && data != null) {
+
+            selectedPhotoUri = data.getData();
+
+            if (selectedPhotoUri != null && photoView != null) {
+                photoView.setImageURI(selectedPhotoUri);
+            }
+        }
+    }
+
+    private void showWelcome(String username) {
         setupLayout();
 
-        TextView logo = makeText("YAPOLO CHAT", 30, green);
+        makeTitle("YAPOLO CHAT");
 
-        TextView welcome = makeText(
-                "Welcome, " + username + "!",
-                23, Color.BLACK);
-
-        TextView message = makeText(
-                "Your profile is ready.",
-                17, Color.DKGRAY);
-
-        Button logoutButton = new Button(this);
-        logoutButton.setText("LOG OUT");
-
-        layout.addView(logo);
+        TextView welcome = new TextView(this);
+        welcome.setText(
+                "Welcome, " + (username == null ? "" : username) + "!");
+        welcome.setTextSize(22);
+        welcome.setGravity(Gravity.CENTER);
+        welcome.setPadding(10, 30, 10, 30);
         layout.addView(welcome);
-        layout.addView(message);
-        layout.addView(logoutButton);
 
-        setContentView(layout);
+        TextView info = new TextView(this);
+        info.setText("Umwirondoro wawe wabitswe muri Firebase.");
+        info.setTextSize(16);
+        layout.addView(info);
+
+        Button logoutButton = makeButton("LOG OUT");
 
         logoutButton.setOnClickListener(v -> {
             auth.signOut();
-            showLoginScreen();
+            showLogin();
         });
     }
 }
