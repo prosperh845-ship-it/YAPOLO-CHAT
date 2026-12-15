@@ -6,53 +6,44 @@ import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
+import android.widget.*;
 
-import com.google.firebase.FirebaseException;
 import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.auth.PhoneAuthCredential;
-import com.google.firebase.auth.PhoneAuthOptions;
-import com.google.firebase.auth.PhoneAuthProvider;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FieldValue;
 
-import java.util.concurrent.TimeUnit;
+import java.util.HashMap;
+import java.util.Map;
 
 public class MainActivity extends Activity {
 
     private FirebaseAuth auth;
     private FirebaseFirestore db;
 
-    private EditText phoneInput;
-    private EditText codeInput;
-    private EditText usernameInput;
-
-    private TextView status;
-    private ImageView photoView;
-
-    private String verificationId;
-    private String verifiedPhone;
-    private Uri selectedPhotoUri;
-
     private LinearLayout layout;
+    private EditText emailInput, passwordInput;
+    private EditText usernameInput, confirmInput;
+    private TextView status;
 
-    private static final int PICK_IMAGE = 100;
+    private static final int GREEN = Color.rgb(22, 132, 71);
+    private static final int BLUE = Color.rgb(23, 105, 170);
+    private static final int YELLOW = Color.rgb(242, 194, 48);
+    private static final int BLACK = Color.rgb(23, 23, 23);
+    private static final int WHITE = Color.WHITE;
+
+    private boolean registerMode = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
         FirebaseApp.initializeApp(this);
-
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
 
@@ -65,163 +56,279 @@ public class MainActivity extends Activity {
         }
     }
 
+    private GradientDrawable shape(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        return d;
+    }
+
     private void setupLayout() {
         ScrollView scroll = new ScrollView(this);
+        scroll.setBackgroundColor(WHITE);
 
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(35, 45, 35, 35);
         layout.setGravity(Gravity.CENTER_HORIZONTAL);
+        layout.setPadding(28, 35, 28, 35);
 
         scroll.addView(layout);
         setContentView(scroll);
     }
 
-    private void makeTitle(String text) {
-        TextView title = new TextView(this);
-        title.setText(text);
-        title.setTextSize(27);
-        title.setTextColor(Color.BLACK);
+    private TextView text(String value, int size, int color) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        return t;
+    }
+
+    private void makeHeader() {
+        TextView logo = text("Y", 42, WHITE);
+        logo.setGravity(Gravity.CENTER);
+        logo.setTypeface(null, Typeface.BOLD);
+        logo.setBackground(shape(GREEN, 100));
+
+        LinearLayout.LayoutParams logoParams =
+                new LinearLayout.LayoutParams(90, 90);
+        logoParams.gravity = Gravity.CENTER;
+        layout.addView(logo, logoParams);
+
+        TextView title = text("YAPOLO CHAT", 29, BLACK);
+        title.setTypeface(null, Typeface.BOLD);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 20, 0, 30);
+        title.setPadding(0, 15, 0, 5);
         layout.addView(title);
+
+        TextView subtitle = text(
+                "Connect. Communicate. Share.",
+                14, BLUE);
+        subtitle.setGravity(Gravity.CENTER);
+        layout.addView(subtitle);
+
+        View line = new View(this);
+        line.setBackgroundColor(YELLOW);
+
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(75, 4);
+        lp.gravity = Gravity.CENTER;
+        lp.setMargins(0, 18, 0, 25);
+        layout.addView(line, lp);
     }
 
-    private EditText makeInput(String hint) {
-        EditText input = new EditText(this);
-        input.setHint(hint);
-        input.setTextSize(16);
-        input.setPadding(20, 15, 20, 15);
-        layout.addView(input);
-        return input;
+    private EditText input(String hint, int type) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextSize(16);
+        e.setSingleLine(true);
+        e.setTextColor(BLACK);
+        e.setHintTextColor(Color.GRAY);
+        e.setInputType(type);
+        e.setPadding(18, 13, 18, 13);
+        e.setBackground(shape(
+                Color.rgb(245, 247, 249), 18));
+
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(
+                        -1, -2);
+        p.setMargins(0, 8, 0, 8);
+        layout.addView(e, p);
+
+        return e;
     }
 
-    private Button makeButton(String text) {
-        Button button = new Button(this);
-        button.setText(text);
-        layout.addView(button);
-        return button;
+    private Button button(String label, int color) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(WHITE);
+        b.setTextSize(15);
+        b.setTypeface(null, Typeface.BOLD);
+        b.setAllCaps(false);
+        b.setBackground(shape(color, 20));
+
+        LinearLayout.LayoutParams p =
+                new LinearLayout.LayoutParams(
+                        -1, 55);
+        p.setMargins(0, 12, 0, 8);
+        layout.addView(b, p);
+
+        return b;
     }
 
     private void makeStatus() {
-        status = new TextView(this);
-        status.setTextSize(15);
-        status.setTextColor(Color.BLUE);
-        status.setPadding(10, 20, 10, 20);
+        status = text("", 14, BLUE);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(5, 15, 5, 15);
         layout.addView(status);
     }
 
     private void showLogin() {
+        registerMode = false;
         setupLayout();
+        makeHeader();
 
-        makeTitle("YAPOLO CHAT");
+        TextView heading = text("WELCOME BACK", 21, GREEN);
+        heading.setTypeface(null, Typeface.BOLD);
+        layout.addView(heading);
 
-        TextView info = new TextView(this);
-        info.setText("Injiza numero ya telefone yawe kugira winjire.");
-        info.setTextSize(16);
+        TextView info = text(
+                "Injira muri konti yawe ya YAPOLO CHAT.",
+                15, BLACK);
+        info.setPadding(0, 8, 0, 15);
         layout.addView(info);
 
-        phoneInput = makeInput("Urugero: +257XXXXXXXX");
+        emailInput = input(
+                "Email address",
+                33);
 
-        Button continueButton = makeButton("CONTINUE");
-
-        codeInput = makeInput("Injiza SMS verification code");
-
-        Button verifyButton = makeButton("VERIFY");
+        passwordInput = input(
+                "Password",
+                129);
 
         makeStatus();
 
-        codeInput.setVisibility(View.GONE);
-        verifyButton.setVisibility(View.GONE);
+        Button login = button("LOG IN", GREEN);
 
-        continueButton.setOnClickListener(v -> {
-            String phone = phoneInput.getText().toString().trim();
+        TextView change = text(
+                "Nta konti ufise? Iyandikishe hano.",
+                15, BLUE);
+        change.setGravity(Gravity.CENTER);
+        change.setPadding(0, 20, 0, 15);
+        layout.addView(change);
 
-            if (phone.isEmpty() || !phone.startsWith("+")) {
-                status.setText("Injiza numero yuzuye itangurwa na +257.");
-                return;
-            }
+        change.setOnClickListener(v -> showRegister());
 
-            verifiedPhone = phone;
-            sendVerificationCode(phone, codeInput, verifyButton);
-        });
+        login.setOnClickListener(v -> loginUser());
 
-        verifyButton.setOnClickListener(v -> {
-            String code = codeInput.getText().toString().trim();
-
-            if (verificationId == null || code.isEmpty()) {
-                status.setText("Injiza code waronse kuri SMS.");
-                return;
-            }
-
-            PhoneAuthCredential credential =
-                    PhoneAuthProvider.getCredential(verificationId, code);
-
-            signIn(credential);
-        });
+        TextView footer = text(
+                "YAPOLO CHAT",
+                12, BLACK);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, 30, 0, 10);
+        layout.addView(footer);
     }
 
-    private void sendVerificationCode(
-            String phone,
-            EditText codeField,
-            Button verifyButton) {
+    private void showRegister() {
+        registerMode = true;
+        setupLayout();
+        makeHeader();
 
-        status.setText("Turiko turarungika SMS...");
+        TextView heading = text("CREATE ACCOUNT", 21, GREEN);
+        heading.setTypeface(null, Typeface.BOLD);
+        layout.addView(heading);
 
-        PhoneAuthOptions options =
-                PhoneAuthOptions.newBuilder(auth)
-                        .setPhoneNumber(phone)
-                        .setTimeout(60L, TimeUnit.SECONDS)
-                        .setActivity(this)
-                        .setCallbacks(
-                                new PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+        TextView info = text(
+                "Fungura konti yawe ku buntu.",
+                15, BLACK);
+        info.setPadding(0, 8, 0, 15);
+        layout.addView(info);
 
-                                    @Override
-                                    public void onVerificationCompleted(
-                                            PhoneAuthCredential credential) {
-                                        status.setText("Numero yemejwe. Turiko turinjira...");
-                                        signIn(credential);
-                                    }
+        usernameInput = input(
+                "Username (3-20 characters)",
+                1);
 
-                                    @Override
-                                    public void onVerificationFailed(
-                                            FirebaseException e) {
-                                        status.setText(
-                                                "VERIFICATION ERROR: " + e.getMessage());
-                                    }
+        emailInput = input(
+                "Email address",
+                33);
 
-                                    @Override
-                                    public void onCodeSent(
-                                            String id,
-                                            PhoneAuthProvider.ForceResendingToken token) {
-                                        verificationId = id;
+        passwordInput = input(
+                "Password (at least 8 characters)",
+                129);
 
-                                        codeField.setVisibility(View.VISIBLE);
-                                        verifyButton.setVisibility(View.VISIBLE);
+        confirmInput = input(
+                "Confirm password",
+                129);
 
-                                        status.setText(
-                                                "SMS yarungitswe. Injiza code waronse.");
-                                    }
-                                })
-                        .build();
+        makeStatus();
 
-        PhoneAuthProvider.verifyPhoneNumber(options);
+        Button register = button("CREATE ACCOUNT", GREEN);
+
+        TextView change = text(
+                "Usanzwe ufise konti? Injira hano.",
+                15, BLUE);
+        change.setGravity(Gravity.CENTER);
+        change.setPadding(0, 20, 0, 15);
+        layout.addView(change);
+
+        change.setOnClickListener(v -> showLogin());
+
+        register.setOnClickListener(v -> registerUser());
     }
 
-    private void signIn(PhoneAuthCredential credential) {
-        status.setText("Turiko turagenzura code...");
+    private void loginUser() {
+        String email =
+                emailInput.getText().toString().trim();
 
-        auth.signInWithCredential(credential)
+        String password =
+                passwordInput.getText().toString();
+
+        if (email.isEmpty() || password.isEmpty()) {
+            status.setText("Injiza email na password.");
+            return;
+        }
+
+        status.setText("Turiko turinjira...");
+
+        auth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
-                        status.setText("Phone verified successfully!");
                         checkProfile();
                     } else {
-                        String message = task.getException() == null
-                                ? "Unknown error"
-                                : task.getException().getMessage();
+                        status.setText(
+                                "Ntivyashobotse kwinjira. Suzuma email na password.");
+                    }
+                });
+    }
 
-                        status.setText("LOGIN ERROR: " + message);
+    private void registerUser() {
+        String username =
+                usernameInput.getText().toString().trim();
+
+        String email =
+                emailInput.getText().toString().trim();
+
+        String password =
+                passwordInput.getText().toString();
+
+        String confirm =
+                confirmInput.getText().toString();
+
+        if (!username.matches("[A-Za-z0-9_]{3,20}")) {
+            status.setText(
+                    "Username ikwiye kugira inyuguti 3-20.");
+            return;
+        }
+
+        if (email.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS
+                .matcher(email).matches()) {
+            status.setText("Injiza email ibereye.");
+            return;
+        }
+
+        if (password.length() < 8) {
+            status.setText(
+                    "Password ikwiye kuba nibura inyuguti 8.");
+            return;
+        }
+
+        if (!password.equals(confirm)) {
+            status.setText("Password ntizihuye.");
+            return;
+        }
+
+        status.setText("Turiko turafungura konti...");
+
+        auth.createUserWithEmailAndPassword(email, password)
+                .addOnCompleteListener(this, task -> {
+                    if (task.isSuccessful()) {
+                        saveProfile(username, email);
+                    } else {
+                        status.setText(
+                                "REGISTER ERROR: " +
+                                (task.getException() == null
+                                ? "Error"
+                                : task.getException().getMessage()));
                     }
                 });
     }
@@ -235,147 +342,127 @@ public class MainActivity extends Activity {
         }
 
         setupLayout();
-        makeTitle("YAPOLO CHAT");
+        makeHeader();
         makeStatus();
 
-        status.setText("Turiko turarondera umwirondoro wawe...");
+        status.setText("Turiko turarondera konti yawe...");
 
         db.collection("users")
                 .document(user.getUid())
                 .get()
                 .addOnSuccessListener(document -> {
                     if (document.exists()) {
-                        showWelcome(document.getString("username"));
+                        showWelcome(
+                                document.getString("username"));
                     } else {
-                        showCreateProfile();
+                        showRegisterProfile();
                     }
                 })
                 .addOnFailureListener(e -> {
-                    status.setText("FIRESTORE ERROR: " + e.getMessage());
+                    status.setText(
+                            "FIRESTORE ERROR: " + e.getMessage());
 
-                    Button retry = makeButton("TRY AGAIN");
+                    Button retry = button("TRY AGAIN", BLUE);
                     retry.setOnClickListener(v -> checkProfile());
                 });
     }
 
-    private void showCreateProfile() {
-        setupLayout();
-
-        makeTitle("CREATE YOUR PROFILE");
-
-        TextView info = new TextView(this);
-        info.setText("Hitamwo izina n'ifoto yawe.");
-        info.setTextSize(16);
-        layout.addView(info);
-
-        usernameInput = makeInput("Username (3-20 characters)");
-
-        photoView = new ImageView(this);
-
-        LinearLayout.LayoutParams imageParams =
-                new LinearLayout.LayoutParams(250, 250);
-
-        imageParams.gravity = Gravity.CENTER;
-        photoView.setLayoutParams(imageParams);
-        photoView.setImageResource(android.R.drawable.ic_menu_camera);
-
-        layout.addView(photoView);
-
-        Button photoButton = makeButton("CHOOSE PROFILE PHOTO");
-
-        makeStatus();
-
-        photoButton.setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.setType("image/*");
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            startActivityForResult(intent, PICK_IMAGE);
-        });
-
-        Button saveButton = makeButton("SAVE PROFILE");
-
-        saveButton.setOnClickListener(v -> saveProfile());
-    }
-
-    private void saveProfile() {
-        String username =
-                usernameInput.getText().toString().trim();
-
-        if (!username.matches("[A-Za-z0-9_]{3,20}")) {
-            status.setText(
-                    "Username ibe hagati y'inyuguti 3 na 20. Koresha inyuguti, imibare canke _ gusa.");
-            return;
-        }
-
+    private void showRegisterProfile() {
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
-            status.setText("Subira winjire muri application.");
+            showLogin();
             return;
         }
 
-        status.setText("Turiko turabika umwirondoro...");
+        setupLayout();
+        makeHeader();
 
-        java.util.Map<String, Object> profile =
-                new java.util.HashMap<>();
+        TextView heading = text("YOUR PROFILE", 21, GREEN);
+        heading.setTypeface(null, Typeface.BOLD);
+        layout.addView(heading);
 
+        usernameInput = input(
+                "Choose your username",
+                1);
+
+        makeStatus();
+
+        Button save = button("SAVE PROFILE", GREEN);
+        save.setOnClickListener(v -> {
+            String username =
+                    usernameInput.getText().toString().trim();
+
+            if (!username.matches("[A-Za-z0-9_]{3,20}")) {
+                status.setText(
+                        "Username ibe hagati ya 3 na 20.");
+                return;
+            }
+
+            saveProfile(username, user.getEmail());
+        });
+    }
+
+    private void saveProfile(String username, String email) {
+        FirebaseUser user = auth.getCurrentUser();
+
+        if (user == null) {
+            showLogin();
+            return;
+        }
+
+        status.setText("Turiko turabika profil...");
+
+        Map<String, Object> profile = new HashMap<>();
         profile.put("uid", user.getUid());
         profile.put("username", username);
-        profile.put("phoneNumber", user.getPhoneNumber());
+        profile.put("email", email);
         profile.put("createdAt", FieldValue.serverTimestamp());
 
         db.collection("users")
                 .document(user.getUid())
                 .set(profile)
-                .addOnSuccessListener(unused -> {
-                    showWelcome(username);
-                })
-                .addOnFailureListener(e -> {
-                    status.setText("SAVE ERROR: " + e.getMessage());
-                });
-    }
-
-    @Override
-    protected void onActivityResult(
-            int requestCode,
-            int resultCode,
-            Intent data) {
-
-        super.onActivityResult(requestCode, resultCode, data);
-
-        if (requestCode == PICK_IMAGE
-                && resultCode == Activity.RESULT_OK
-                && data != null) {
-
-            selectedPhotoUri = data.getData();
-
-            if (selectedPhotoUri != null && photoView != null) {
-                photoView.setImageURI(selectedPhotoUri);
-            }
-        }
+                .addOnSuccessListener(unused ->
+                        showWelcome(username))
+                .addOnFailureListener(e ->
+                        status.setText(
+                                "SAVE ERROR: " + e.getMessage()));
     }
 
     private void showWelcome(String username) {
         setupLayout();
+        makeHeader();
 
-        makeTitle("YAPOLO CHAT");
-
-        TextView welcome = new TextView(this);
-        welcome.setText(
-                "Welcome, " + (username == null ? "" : username) + "!");
-        welcome.setTextSize(22);
+        TextView welcome = text(
+                "WELCOME, " +
+                (username == null ? "" : username),
+                22, GREEN);
+        welcome.setTypeface(null, Typeface.BOLD);
         welcome.setGravity(Gravity.CENTER);
-        welcome.setPadding(10, 30, 10, 30);
+        welcome.setPadding(0, 25, 0, 20);
         layout.addView(welcome);
 
-        TextView info = new TextView(this);
-        info.setText("Umwirondoro wawe wabitswe muri Firebase.");
-        info.setTextSize(16);
+        TextView info = text(
+                "Konti yawe ya YAPOLO CHAT irakora.",
+                15, BLACK);
+        info.setGravity(Gravity.CENTER);
         layout.addView(info);
 
-        Button logoutButton = makeButton("LOG OUT");
+        Button sim = button("YAPOLO SIM", GREEN);
+        Button net = button("YAPOLO NET", BLUE);
 
-        logoutButton.setOnClickListener(v -> {
+        sim.setOnClickListener(v ->
+                Toast.makeText(this,
+                        "YAPOLO SIM: Turiko turayitegura.",
+                        Toast.LENGTH_LONG).show());
+
+        net.setOnClickListener(v ->
+                Toast.makeText(this,
+                        "YAPOLO NET: Turiko turayitegura.",
+                        Toast.LENGTH_LONG).show());
+
+        Button logout = button("LOG OUT", BLACK);
+        logout.setOnClickListener(v -> {
             auth.signOut();
             showLogin();
         });
