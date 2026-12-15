@@ -49,7 +49,6 @@ public class MainActivity extends Activity {
         auth = FirebaseAuth.getInstance();
         db = FirebaseFirestore.getInstance();
 
-        // YAPOLO SIM ibanza, ata konti isabwa.
         showSimHome();
     }
 
@@ -270,8 +269,10 @@ public class MainActivity extends Activity {
         layout.addView(footer);
 
         net.setOnClickListener(v -> openNet());
-        sms.setOnClickListener(v -> askNumber(true));
-        call.setOnClickListener(v -> askNumber(false));
+
+        sms.setOnClickListener(v -> openSmsSection());
+
+        call.setOnClickListener(v -> openCallSection());
     }
 
     private LinearLayout featureCard(
@@ -310,71 +311,28 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    // SMS ET APPELS
+    // OUVRIR LES SECTIONS SIM
 
-    private void askNumber(boolean isSms) {
-        EditText number = new EditText(this);
-        number.setHint("Saisissez le numéro de téléphone");
-        number.setInputType(3);
-        number.setSingleLine(true);
-        number.setTextSize(18);
-        number.setPadding(15, 12, 15, 12);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(isSms ? "SMS" : "APPEL")
-                .setMessage("Entrez le numéro de téléphone.")
-                .setView(number)
-                .setNegativeButton("ANNULER", null)
-                .setPositiveButton("CONTINUER", null)
-                .create();
-
-        dialog.setOnShowListener(d -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                    .setOnClickListener(v -> {
-                        String phone = number.getText()
-                                .toString().trim();
-
-                        if (phone.isEmpty()) {
-                            number.setError(
-                                    "Veuillez saisir un numéro.");
-                            return;
-                        }
-
-                        dialog.dismiss();
-
-                        if (isSms) {
-                            openSms(phone);
-                        } else {
-                            openDialer(phone);
-                        }
-                    });
-        });
-
-        dialog.show();
-    }
-
-    private void openSms(String phone) {
+    private void openSmsSection() {
         try {
             Intent intent = new Intent(
-                    Intent.ACTION_SENDTO,
-                    Uri.parse("smsto:" + Uri.encode(phone)));
+                    MainActivity.this, SmsActivity.class);
             startActivity(intent);
         } catch (Exception e) {
             Toast.makeText(this,
-                    "Aucune application SMS disponible.",
+                    "Section SMS indisponible.",
                     Toast.LENGTH_LONG).show();
         }
     }
 
-    private void openDialer(String phone) {
+    private void openCallSection() {
         try {
             Intent intent = new Intent(
-                    Intent.ACTION_DIAL,
-                    Uri.parse("tel:" + Uri.encode(phone)));
+                    MainActivity.this, DialerActivity.class);
             startActivity(intent);
         } catch (Exception e) {
             Toast.makeText(this,
-                    "Aucune application d'appel disponible.",
+                    "Section APPEL indisponible.",
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -427,7 +385,8 @@ public class MainActivity extends Activity {
 
         usernameInput = input("Nom d'utilisateur", 1);
         emailInput = input("Adresse e-mail", 33);
-        passwordInput = input("Mot de passe (8 caractères minimum)", 129);
+        passwordInput = input(
+                "Mot de passe (8 caractères minimum)", 129);
         confirmInput = input("Confirmer le mot de passe", 129);
 
         makeStatus();
@@ -561,7 +520,8 @@ public class MainActivity extends Activity {
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
-        usernameInput = input("Choisissez votre nom d'utilisateur", 1);
+        usernameInput = input(
+                "Choisissez votre nom d'utilisateur", 1);
         makeStatus();
 
         Button save = button("ENREGISTRER LE PROFIL", GREEN);
@@ -641,4 +601,3 @@ public class MainActivity extends Activity {
         });
     }
 }
-
