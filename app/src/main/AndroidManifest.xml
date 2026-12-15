@@ -2,21 +2,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!-- SMS -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
-
-    <!-- Téléphone -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-
-    <!-- Contacts -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-
-    <!-- Historique des appels -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
 
     <application
@@ -24,23 +16,18 @@
         android:label="YAPOLO CHAT"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- Page principale -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
         </activity>
 
-        <!-- SMS -->
         <activity
             android:name=".SmsActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.SENDTO" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -50,55 +37,42 @@
                 <data android:scheme="mms" />
                 <data android:scheme="mmsto" />
             </intent-filter>
-
         </activity>
 
-        <!-- Réception des SMS -->
         <receiver
             android:name=".SmsReceiver"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
-
             <intent-filter>
                 <action android:name="android.provider.Telephony.SMS_DELIVER" />
             </intent-filter>
-
         </receiver>
 
-        <!-- Écran APPEL et clavier -->
         <activity
             android:name=".DialerActivity"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="tel" />
             </intent-filter>
-
         </activity>
 
-        <!-- Écran d'appel -->
         <activity
             android:name=".CallActivity"
             android:exported="false" />
 
-        <!-- Gestion des appels entrants et sortants -->
         <service
             android:name=".YapoloInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
             android:exported="true">
-
             <meta-data
                 android:name="android.telecom.IN_CALL_SERVICE_UI"
                 android:value="true" />
-
             <intent-filter>
                 <action android:name="android.telecom.InCallService" />
             </intent-filter>
-
         </service>
 
     </application>
-
 </manifest>
