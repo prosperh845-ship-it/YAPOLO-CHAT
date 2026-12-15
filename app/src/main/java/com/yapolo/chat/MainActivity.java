@@ -2,6 +2,7 @@
 package com.yapolo.chat;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.Intent;
 import android.net.Uri;
@@ -37,11 +38,12 @@ public class MainActivity extends Activity {
     private static final int BLACK = Color.rgb(23, 23, 23);
     private static final int WHITE = Color.WHITE;
 
-    private boolean registerMode = false;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        getWindow().setStatusBarColor(GREEN);
+        getWindow().setNavigationBarColor(BLACK);
 
         FirebaseApp.initializeApp(this);
         auth = FirebaseAuth.getInstance();
@@ -63,14 +65,25 @@ public class MainActivity extends Activity {
         return d;
     }
 
+    private GradientDrawable borderShape(
+            int color, int strokeColor, int radius) {
+
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        d.setStroke(3, strokeColor);
+        return d;
+    }
+
     private void setupLayout() {
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
         scroll.setBackgroundColor(WHITE);
 
         layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER_HORIZONTAL);
-        layout.setPadding(28, 35, 28, 35);
+        layout.setPadding(22, 25, 22, 25);
 
         scroll.addView(layout);
         setContentView(scroll);
@@ -81,30 +94,29 @@ public class MainActivity extends Activity {
         t.setText(value);
         t.setTextSize(size);
         t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        t.setIncludeFontPadding(true);
         return t;
     }
 
     private void makeHeader() {
         TextView logo = text("Y", 42, WHITE);
-        logo.setGravity(Gravity.CENTER);
         logo.setTypeface(null, Typeface.BOLD);
         logo.setBackground(shape(GREEN, 100));
 
         LinearLayout.LayoutParams logoParams =
-                new LinearLayout.LayoutParams(90, 90);
+                new LinearLayout.LayoutParams(85, 85);
         logoParams.gravity = Gravity.CENTER;
         layout.addView(logo, logoParams);
 
         TextView title = text("YAPOLO CHAT", 29, BLACK);
         title.setTypeface(null, Typeface.BOLD);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 15, 0, 5);
+        title.setPadding(0, 12, 0, 5);
         layout.addView(title);
 
         TextView subtitle = text(
-                "Connect. Communicate. Share.",
-                14, BLUE);
-        subtitle.setGravity(Gravity.CENTER);
+                "Connecter. Communiquer. Partager.",
+                15, BLUE);
         layout.addView(subtitle);
 
         View line = new View(this);
@@ -130,8 +142,7 @@ public class MainActivity extends Activity {
                 Color.rgb(245, 247, 249), 18));
 
         LinearLayout.LayoutParams p =
-                new LinearLayout.LayoutParams(
-                        -1, -2);
+                new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, 8, 0, 8);
         layout.addView(e, p);
 
@@ -145,12 +156,15 @@ public class MainActivity extends Activity {
         b.setTextSize(15);
         b.setTypeface(null, Typeface.BOLD);
         b.setAllCaps(false);
+        b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(true);
+        b.setPadding(12, 8, 12, 8);
+        b.setMinHeight(58);
         b.setBackground(shape(color, 20));
 
         LinearLayout.LayoutParams p =
-                new LinearLayout.LayoutParams(
-                        -1, 55);
-        p.setMargins(0, 12, 0, 8);
+                new LinearLayout.LayoutParams(-1, 58);
+        p.setMargins(0, 10, 0, 8);
         layout.addView(b, p);
 
         return b;
@@ -158,117 +172,87 @@ public class MainActivity extends Activity {
 
     private void makeStatus() {
         status = text("", 14, BLUE);
-        status.setGravity(Gravity.CENTER);
         status.setPadding(5, 15, 5, 15);
         layout.addView(status);
     }
 
     private void showLogin() {
-        registerMode = false;
         setupLayout();
         makeHeader();
 
-        TextView heading = text("WELCOME BACK", 21, GREEN);
+        TextView heading = text("BON RETOUR", 21, GREEN);
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
         TextView info = text(
-                "Injira muri konti yawe ya YAPOLO CHAT.",
+                "Connectez-vous à votre compte YAPOLO CHAT.",
                 15, BLACK);
         info.setPadding(0, 8, 0, 15);
         layout.addView(info);
 
-        emailInput = input(
-                "Email address",
-                33);
-
-        passwordInput = input(
-                "Password",
-                129);
+        emailInput = input("Adresse e-mail", 33);
+        passwordInput = input("Mot de passe", 129);
 
         makeStatus();
 
-        Button login = button("LOG IN", GREEN);
+        Button login = button("SE CONNECTER", GREEN);
 
         TextView change = text(
-                "Nta konti ufise? Iyandikishe hano.",
+                "Vous n'avez pas de compte ? Inscrivez-vous ici.",
                 15, BLUE);
-        change.setGravity(Gravity.CENTER);
         change.setPadding(0, 20, 0, 15);
         layout.addView(change);
 
         change.setOnClickListener(v -> showRegister());
-
         login.setOnClickListener(v -> loginUser());
-
-        TextView footer = text(
-                "YAPOLO CHAT",
-                12, BLACK);
-        footer.setGravity(Gravity.CENTER);
-        footer.setPadding(0, 30, 0, 10);
-        layout.addView(footer);
     }
 
     private void showRegister() {
-        registerMode = true;
         setupLayout();
         makeHeader();
 
-        TextView heading = text("CREATE ACCOUNT", 21, GREEN);
+        TextView heading = text("CRÉER UN COMPTE", 21, GREEN);
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
         TextView info = text(
-                "Fungura konti yawe ku buntu.",
+                "Créez gratuitement votre compte.",
                 15, BLACK);
         info.setPadding(0, 8, 0, 15);
         layout.addView(info);
 
         usernameInput = input(
-                "Username (3-20 characters)",
-                1);
-
-        emailInput = input(
-                "Email address",
-                33);
-
+                "Nom d'utilisateur (3 à 20 caractères)", 1);
+        emailInput = input("Adresse e-mail", 33);
         passwordInput = input(
-                "Password (at least 8 characters)",
-                129);
-
-        confirmInput = input(
-                "Confirm password",
-                129);
+                "Mot de passe (8 caractères minimum)", 129);
+        confirmInput = input("Confirmer le mot de passe", 129);
 
         makeStatus();
 
-        Button register = button("CREATE ACCOUNT", GREEN);
+        Button register = button("CRÉER MON COMPTE", GREEN);
 
         TextView change = text(
-                "Usanzwe ufise konti? Injira hano.",
+                "Vous avez déjà un compte ? Connectez-vous ici.",
                 15, BLUE);
-        change.setGravity(Gravity.CENTER);
         change.setPadding(0, 20, 0, 15);
         layout.addView(change);
 
         change.setOnClickListener(v -> showLogin());
-
         register.setOnClickListener(v -> registerUser());
     }
 
     private void loginUser() {
-        String email =
-                emailInput.getText().toString().trim();
-
-        String password =
-                passwordInput.getText().toString();
+        String email = emailInput.getText().toString().trim();
+        String password = passwordInput.getText().toString();
 
         if (email.isEmpty() || password.isEmpty()) {
-            status.setText("Injiza email na password.");
+            status.setText(
+                    "Veuillez saisir votre adresse e-mail et votre mot de passe.");
             return;
         }
 
-        status.setText("Turiko turinjira...");
+        status.setText("Connexion en cours...");
 
         auth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
@@ -276,7 +260,7 @@ public class MainActivity extends Activity {
                         checkProfile();
                     } else {
                         status.setText(
-                                "Ntivyashobotse kwinjira. Suzuma email na password.");
+                                "Connexion impossible. Vérifiez votre e-mail et votre mot de passe.");
                     }
                 });
     }
@@ -284,50 +268,47 @@ public class MainActivity extends Activity {
     private void registerUser() {
         String username =
                 usernameInput.getText().toString().trim();
-
         String email =
                 emailInput.getText().toString().trim();
-
         String password =
                 passwordInput.getText().toString();
-
         String confirm =
                 confirmInput.getText().toString();
 
         if (!username.matches("[A-Za-z0-9_]{3,20}")) {
             status.setText(
-                    "Username ikwiye kugira inyuguti 3-20.");
+                    "Le nom d'utilisateur doit contenir entre 3 et 20 caractères.");
             return;
         }
 
-        if (email.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS
-                .matcher(email).matches()) {
-            status.setText("Injiza email ibereye.");
+        if (email.isEmpty() ||
+                !android.util.Patterns.EMAIL_ADDRESS
+                        .matcher(email).matches()) {
+            status.setText("Veuillez saisir une adresse e-mail valide.");
             return;
         }
 
         if (password.length() < 8) {
             status.setText(
-                    "Password ikwiye kuba nibura inyuguti 8.");
+                    "Le mot de passe doit contenir au moins 8 caractères.");
             return;
         }
 
         if (!password.equals(confirm)) {
-            status.setText("Password ntizihuye.");
+            status.setText("Les mots de passe ne correspondent pas.");
             return;
         }
 
-        status.setText("Turiko turafungura konti...");
+        status.setText("Création de votre compte en cours...");
 
         auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
                     if (task.isSuccessful()) {
                         saveProfile(username, email);
                     } else {
-                        status.setText(
-                                "REGISTER ERROR: " +
+                        status.setText("ERREUR D'INSCRIPTION : " +
                                 (task.getException() == null
-                                ? "Error"
+                                ? "Erreur inconnue"
                                 : task.getException().getMessage()));
                     }
                 });
@@ -345,14 +326,14 @@ public class MainActivity extends Activity {
         makeHeader();
         makeStatus();
 
-        status.setText("Turiko turarondera konti yawe...");
+        status.setText("Recherche de votre compte en cours...");
 
         db.collection("users")
                 .document(user.getUid())
                 .get()
                 .addOnSuccessListener(document -> {
                     if (document.exists()) {
-                        showWelcome(
+                        showSimHome(
                                 document.getString("username"));
                     } else {
                         showRegisterProfile();
@@ -360,9 +341,9 @@ public class MainActivity extends Activity {
                 })
                 .addOnFailureListener(e -> {
                     status.setText(
-                            "FIRESTORE ERROR: " + e.getMessage());
+                            "ERREUR FIRESTORE : " + e.getMessage());
 
-                    Button retry = button("TRY AGAIN", BLUE);
+                    Button retry = button("RÉESSAYER", BLUE);
                     retry.setOnClickListener(v -> checkProfile());
                 });
     }
@@ -378,24 +359,23 @@ public class MainActivity extends Activity {
         setupLayout();
         makeHeader();
 
-        TextView heading = text("YOUR PROFILE", 21, GREEN);
+        TextView heading = text("VOTRE PROFIL", 21, GREEN);
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
-        usernameInput = input(
-                "Choose your username",
-                1);
+        usernameInput = input("Choisissez votre nom d'utilisateur", 1);
 
         makeStatus();
 
-        Button save = button("SAVE PROFILE", GREEN);
+        Button save = button("ENREGISTRER LE PROFIL", GREEN);
+
         save.setOnClickListener(v -> {
             String username =
                     usernameInput.getText().toString().trim();
 
             if (!username.matches("[A-Za-z0-9_]{3,20}")) {
                 status.setText(
-                        "Username ibe hagati ya 3 na 20.");
+                        "Le nom d'utilisateur doit contenir entre 3 et 20 caractères.");
                 return;
             }
 
@@ -411,7 +391,7 @@ public class MainActivity extends Activity {
             return;
         }
 
-        status.setText("Turiko turabika profil...");
+        status.setText("Enregistrement de votre profil...");
 
         Map<String, Object> profile = new HashMap<>();
         profile.put("uid", user.getUid());
@@ -423,48 +403,274 @@ public class MainActivity extends Activity {
                 .document(user.getUid())
                 .set(profile)
                 .addOnSuccessListener(unused ->
-                        showWelcome(username))
+                        showSimHome(username))
                 .addOnFailureListener(e ->
                         status.setText(
-                                "SAVE ERROR: " + e.getMessage()));
+                                "ERREUR D'ENREGISTREMENT : " + e.getMessage()));
     }
 
-    private void showWelcome(String username) {
+    // PAGE PRINCIPALE : YAPOLO SIM
+
+    private void showSimHome(String username) {
         setupLayout();
-        makeHeader();
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = text("YAPOLO", 27, WHITE);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setGravity(Gravity.LEFT);
+
+        TextView title2 = text("CHAT", 25, YELLOW);
+        title2.setTypeface(null, Typeface.BOLD);
+        title2.setGravity(Gravity.LEFT);
+
+        brand.addView(title);
+        brand.addView(title2);
+
+        top.addView(brand, new LinearLayout.LayoutParams(
+                0, -2, 1));
+
+        Button net = new Button(this);
+        net.setText("🌐 YAPOLO NET  ›");
+        net.setTextSize(14);
+        net.setTextColor(WHITE);
+        net.setTypeface(null, Typeface.BOLD);
+        net.setAllCaps(false);
+        net.setPadding(12, 8, 12, 8);
+        net.setMinHeight(55);
+        net.setBackground(shape(BLUE, 35));
+
+        top.addView(net, new LinearLayout.LayoutParams(
+                -2, 58));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.VERTICAL);
+        header.setPadding(20, 22, 20, 25);
+        header.setBackground(shape(GREEN, 28));
+        header.addView(top);
+
+        TextView slogan = text(
+                "Connecter. Communiquer. Partager.",
+                15, WHITE);
+        slogan.setTypeface(null, Typeface.ITALIC);
+        slogan.setPadding(0, 15, 0, 0);
+        header.addView(slogan);
+
+        LinearLayout.LayoutParams headerParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        headerParams.setMargins(0, 0, 0, 30);
+        layout.addView(header, headerParams);
 
         TextView welcome = text(
-                "WELCOME, " +
+                "BIENVENUE, " +
                 (username == null ? "" : username),
-                22, GREEN);
+                20, GREEN);
         welcome.setTypeface(null, Typeface.BOLD);
-        welcome.setGravity(Gravity.CENTER);
-        welcome.setPadding(0, 25, 0, 20);
+        welcome.setPadding(0, 5, 0, 15);
         layout.addView(welcome);
 
         TextView info = text(
-                "Konti yawe ya YAPOLO CHAT irakora.",
-                15, BLACK);
-        info.setGravity(Gravity.CENTER);
+                "Choisissez une fonction.",
+                16, BLACK);
+        info.setPadding(0, 0, 0, 22);
         layout.addView(info);
 
-        Button sim = button("YAPOLO SIM", GREEN);
-        Button net = button("YAPOLO NET", BLUE);
+        LinearLayout cards = new LinearLayout(this);
+        cards.setOrientation(LinearLayout.HORIZONTAL);
+        cards.setGravity(Gravity.CENTER);
+        cards.setWeightSum(2);
 
-        sim.setOnClickListener(v ->
-                Toast.makeText(this,
-                        "YAPOLO SIM: Turiko turayitegura.",
-                        Toast.LENGTH_LONG).show());
+        LinearLayout sms = featureCard(
+                "SMS", "Messages par carte SIM",
+                "💬", GREEN);
 
-        net.setOnClickListener(v ->
-                Toast.makeText(this,
-                        "YAPOLO NET: Turiko turayitegura.",
-                        Toast.LENGTH_LONG).show());
+        LinearLayout call = featureCard(
+                "APPEL", "Appels avec votre carte SIM",
+                "☎", BLUE);
 
-        Button logout = button("LOG OUT", BLACK);
+        cards.addView(sms, new LinearLayout.LayoutParams(
+                0, 245, 1));
+
+        View space = new View(this);
+        cards.addView(space, new LinearLayout.LayoutParams(
+                12, 1));
+
+        cards.addView(call, new LinearLayout.LayoutParams(
+                0, 245, 1));
+
+        layout.addView(cards);
+
+        TextView footer = text(
+                "Yapolo Chat\nLa communauté de tous",
+                17, GREEN);
+        footer.setTypeface(null, Typeface.BOLD);
+        footer.setPadding(0, 65, 0, 20);
+        layout.addView(footer);
+
+        net.setOnClickListener(v -> showNetPage(username));
+
+        sms.setOnClickListener(v -> askNumber(true));
+        call.setOnClickListener(v -> askNumber(false));
+
+        Button logout = button("SE DÉCONNECTER", BLACK);
         logout.setOnClickListener(v -> {
             auth.signOut();
             showLogin();
         });
+    }
+
+    private LinearLayout featureCard(
+            String name, String description,
+            String symbol, int color) {
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(8, 15, 8, 15);
+        card.setBackground(borderShape(
+                WHITE, color, 25));
+        card.setClickable(true);
+        card.setFocusable(true);
+
+        TextView icon = text(symbol, 43, color);
+        icon.setTypeface(null, Typeface.BOLD);
+        icon.setPadding(0, 10, 0, 15);
+        card.addView(icon);
+
+        TextView heading = text(name, 22, color);
+        heading.setTypeface(null, Typeface.BOLD);
+        card.addView(heading);
+
+        TextView detail = text(description, 13, BLACK);
+        detail.setPadding(3, 12, 3, 12);
+        card.addView(detail);
+
+        TextView arrow = text("›", 35, WHITE);
+        arrow.setBackground(shape(color, 30));
+
+        LinearLayout.LayoutParams arrowParams =
+                new LinearLayout.LayoutParams(55, 45);
+        arrowParams.gravity = Gravity.CENTER;
+        arrowParams.setMargins(0, 10, 0, 0);
+        card.addView(arrow, arrowParams);
+
+        return card;
+    }
+
+    // NUMÉRO POUR SMS OU APPEL
+
+    private void askNumber(boolean isSms) {
+        EditText number = new EditText(this);
+        number.setHint("Saisissez le numéro de téléphone");
+        number.setInputType(3);
+        number.setSingleLine(true);
+        number.setTextSize(18);
+        number.setPadding(15, 12, 15, 12);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(isSms ? "SMS" : "APPEL")
+                .setMessage("Entrez le numéro de téléphone souhaité.")
+                .setView(number)
+                .setNegativeButton("ANNULER", null)
+                .setPositiveButton("CONTINUER", null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                    .setOnClickListener(v -> {
+                        String phone = number.getText()
+                                .toString().trim();
+
+                        if (phone.isEmpty()) {
+                            number.setError(
+                                    "Veuillez saisir un numéro de téléphone.");
+                            return;
+                        }
+
+                        dialog.dismiss();
+
+                        if (isSms) {
+                            openSms(phone);
+                        } else {
+                            openDialer(phone);
+                        }
+                    });
+        });
+
+        dialog.show();
+    }
+
+    private void openSms(String phone) {
+        try {
+            Intent intent = new Intent(
+                    Intent.ACTION_SENDTO,
+                    Uri.parse("smsto:" + Uri.encode(phone)));
+
+            startActivity(intent);
+
+        } catch (Exception e) {
+            Toast.makeText(this,
+                    "Aucune application SMS disponible.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openDialer(String phone) {
+        try {
+            Intent intent = new Intent(
+                    Intent.ACTION_DIAL,
+                    Uri.parse("tel:" + Uri.encode(phone)));
+
+            startActivity(intent);
+
+        } catch (Exception e) {
+            Toast.makeText(this,
+                    "Aucune application d'appel disponible.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    // YAPOLO NET : PAGE INTÉGRÉE À YAPOLO SIM
+
+    private void showNetPage(String username) {
+        setupLayout();
+
+        makeHeader();
+
+        TextView heading = text(
+                "YAPOLO NET", 25, BLUE);
+        heading.setTypeface(null, Typeface.BOLD);
+        heading.setPadding(0, 15, 0, 20);
+        layout.addView(heading);
+
+        TextView info = text(
+                "Bienvenue dans YAPOLO NET.",
+                18, GREEN);
+        layout.addView(info);
+
+        TextView description = text(
+                "Cette section permettra d'envoyer des messages, "
+                + "des fichiers audio et des photos, ainsi que de "
+                + "passer des appels via Internet.",
+                15, BLACK);
+        description.setPadding(10, 20, 10, 25);
+        layout.addView(description);
+
+        TextView statusText = text(
+                "YAPOLO NET est en cours de développement.",
+                15, BLUE);
+        layout.addView(statusText);
+
+        Button back = button(
+                "‹  RETOUR À YAPOLO SIM", GREEN);
+
+        back.setOnClickListener(v ->
+                showSimHome(username));
     }
 }
