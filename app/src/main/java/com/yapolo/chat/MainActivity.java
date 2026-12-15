@@ -4,11 +4,15 @@ package com.yapolo.chat;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.os.Bundle;
+import android.os.Build;
+import android.app.role.RoleManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.telecom.TelecomManager;
+import android.provider.Telephony;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
@@ -37,6 +41,9 @@ public class MainActivity extends Activity {
     private static final int YELLOW = Color.rgb(242, 194, 48);
     private static final int BLACK = Color.rgb(23, 23, 23);
     private static final int WHITE = Color.WHITE;
+
+    private static final int REQUEST_SMS_ROLE = 501;
+    private static final int REQUEST_DIALER_ROLE = 502;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -269,9 +276,7 @@ public class MainActivity extends Activity {
         layout.addView(footer);
 
         net.setOnClickListener(v -> openNet());
-
         sms.setOnClickListener(v -> openSmsSection());
-
         call.setOnClickListener(v -> openCallSection());
     }
 
@@ -311,29 +316,144 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    // OUVRIR LES SECTIONS SIM
+    // SECTION SMS
 
     private void openSmsSection() {
+
+        String defaultSms = Telephony.Sms.getDefaultSmsPackage(this);
+
+        if (getPackageName().equals(defaultSms)) {
+            startActivity(new Intent(this, SmsActivity.class));
+            return;
+        }
+
         try {
-            Intent intent = new Intent(
-                    MainActivity.this, SmsActivity.class);
-            startActivity(intent);
+            if (Build.VERSION.SDK_INT >= 29) {
+
+                RoleManager roleManager =
+                        getSystemService(RoleManager.class);
+
+                if (roleManager != null &&
+                        roleManager.isRoleAvailable(RoleManager.ROLE_SMS)) {
+
+                    if (!roleManager.isRoleHeld(RoleManager.ROLE_SMS)) {
+                        startActivityForResult(
+                                roleManager.createRequestRoleIntent(
+                                        RoleManager.ROLE_SMS),
+                                REQUEST_SMS_ROLE);
+                    } else {
+                        startActivity(new Intent(this, SmsActivity.class));
+                    }
+                }
+
+            } else {
+
+                Intent intent = new Intent(
+                        Telephony.Sms.Intents.ACTION_CHANGE_DEFAULT);
+
+                intent.putExtra(
+                        Telephony.Sms.Intents.EXTRA_PACKAGE_NAME,
+                        getPackageName());
+
+                startActivityForResult(intent, REQUEST_SMS_ROLE);
+            }
+
         } catch (Exception e) {
             Toast.makeText(this,
-                    "Section SMS indisponible.",
+                    "Impossible de demander le rôle SMS.",
                     Toast.LENGTH_LONG).show();
         }
     }
 
+    // SECTION APPEL
+
     private void openCallSection() {
+
         try {
-            Intent intent = new Intent(
-                    MainActivity.this, DialerActivity.class);
-            startActivity(intent);
+            TelecomManager telecomManager =
+                    (TelecomManager) getSystemService(TELECOM_SERVICE);
+
+            if (telecomManager != null &&
+                    getPackageName().equals(
+                            telecomManager.getDefaultDialerPackage())) {
+
+                startActivity(new Intent(this, DialerActivity.class));
+                return;
+            }
+
+            if (Build.VERSION.SDK_INT >= 29) {
+
+                RoleManager roleManager =
+                        getSystemService(RoleManager.class);
+
+                if (roleManager != null &&
+                        roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
+
+                    if (!roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
+                        startActivityForResult(
+                                roleManager.createRequestRoleIntent(
+                                        RoleManager.ROLE_DIALER),
+                                REQUEST_DIALER_ROLE);
+                    } else {
+                        startActivity(new Intent(this, DialerActivity.class));
+                    }
+                }
+
+            } else {
+
+                Intent intent = new Intent(
+                        TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);
+
+                intent.putExtra(
+                        TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,
+                        getPackageName());
+
+                startActivityForResult(intent, REQUEST_DIALER_ROLE);
+            }
+
         } catch (Exception e) {
             Toast.makeText(this,
-                    "Section APPEL indisponible.",
+                    "Impossible de demander le rôle téléphone.",
                     Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(
+            int requestCode,
+            int resultCode,
+            Intent data) {
+
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_SMS_ROLE) {
+
+            if (getPackageName().equals(
+                    Telephony.Sms.getDefaultSmsPackage(this))) {
+
+                startActivity(new Intent(this, SmsActivity.class));
+
+            } else {
+                Toast.makeText(this,
+                        "YAPOLO CHAT n'est pas l'application SMS par défaut.",
+                        Toast.LENGTH_LONG).show();
+            }
+
+        } else if (requestCode == REQUEST_DIALER_ROLE) {
+
+            TelecomManager tm =
+                    (TelecomManager) getSystemService(TELECOM_SERVICE);
+
+            if (tm != null && getPackageName().equals(
+                    tm.getDefaultDialerPackage())) {
+
+                startActivity(new Intent(this, DialerActivity.class));
+
+            } else {
+                Toast.makeText(this,
+                        "YAPOLO CHAT n'est pas l'application téléphone par défaut.",
+                        Toast.LENGTH_LONG).show();
+            }
         }
     }
 
