@@ -3,8 +3,11 @@ package com.yapolo.chat;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.graphics.Color;
 import android.view.Gravity;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -22,12 +25,34 @@ public class CallActivity extends Activity {
     private Call observedCall;
     private Call.Callback callback;
 
+    private final Handler handler =
+            new Handler(Looper.getMainLooper());
+
+    private final Runnable refreshRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFinishing()) {
+                registerCallCallback();
+                handler.postDelayed(this, 500);
+            }
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Kwerekana écran hejuru ya lock screen.
+        setShowWhenLocked(true);
+        setTurnScreenOn(true);
+
+        // Kugumiza écran yaka igihe appel iriko irakorwa.
+        getWindow().addFlags(
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        );
+
         createScreen();
-        updateCallScreen();
+        registerCallCallback();
     }
 
     private void createScreen() {
@@ -130,7 +155,7 @@ public class CallActivity extends Activity {
 
                 runOnUiThread(() -> {
                     if (!isFinishing()) {
-                        updateCallScreen();
+                        registerCallCallback();
                     }
                 });
             }
@@ -149,7 +174,12 @@ public class CallActivity extends Activity {
             }
         };
 
-        observedCall.registerCallback(callback);
+        try {
+            observedCall.registerCallback(callback);
+        } catch (Exception e) {
+            observedCall = null;
+            callback = null;
+        }
 
         updateCallScreen();
     }
@@ -256,19 +286,30 @@ public class CallActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        registerCallCallback();
+
+        handler.removeCallbacks(refreshRunnable);
+        handler.post(refreshRunnable);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(refreshRunnable);
+        super.onPause();
     }
 
     @Override
     protected void onNewIntent(android.content.Intent intent) {
         super.onNewIntent(intent);
+
         setIntent(intent);
         registerCallCallback();
     }
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacks(refreshRunnable);
         unregisterCallCallback();
+
         super.onDestroy();
     }
 }
