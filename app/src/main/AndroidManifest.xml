@@ -1,4 +1,5 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Internet -->
@@ -65,15 +66,10 @@
 
         </receiver>
 
-        <!-- Dialer -->
+        <!-- Application téléphone -->
         <activity
             android:name=".DialerActivity"
             android:exported="true">
-
-            <intent-filter>
-                <action android:name="android.intent.action.DIAL" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
 
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
@@ -86,7 +82,10 @@
         <!-- Écran d'appel -->
         <activity
             android:name=".CallActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:launchMode="singleTop" />
 
         <!-- Service téléphonique -->
         <service
