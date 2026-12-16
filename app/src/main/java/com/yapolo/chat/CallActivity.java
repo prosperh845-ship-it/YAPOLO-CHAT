@@ -9,26 +9,25 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.telecom.Call;
-import android.telecom.PhoneAccountHandle;
-import android.telecom.TelecomManager;
-import android.content.Context;
 
 public class CallActivity extends Activity {
 
     private TextView statusText;
     private TextView numberText;
+
     private Button answerButton;
     private Button rejectButton;
     private Button endButton;
 
+    private Call observedCall;
     private Call.Callback callback;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
         createScreen();
         updateCallScreen();
-        registerCallCallback();
     }
 
     private void createScreen() {
@@ -64,9 +63,14 @@ public class CallActivity extends Activity {
 
         layout.addView(statusText);
 
-        answerButton = makeButton("RÉPONDRE", 0xFF168447);
-        rejectButton = makeButton("REFUSER", 0xFF171717);
-        endButton = makeButton("TERMINER L'APPEL", 0xFF1769AA);
+        answerButton = makeButton(
+                "RÉPONDRE", 0xFF168447);
+
+        rejectButton = makeButton(
+                "REFUSER", 0xFF171717);
+
+        endButton = makeButton(
+                "TERMINER L'APPEL", 0xFF1769AA);
 
         answerButton.setOnClickListener(v ->
                 YapoloInCallService.answerCall());
@@ -85,13 +89,83 @@ public class CallActivity extends Activity {
     }
 
     private Button makeButton(String text, int color) {
+
         Button button = new Button(this);
+
         button.setText(text);
         button.setTextColor(Color.WHITE);
         button.setTextSize(16);
+
         button.setBackgroundTintList(
                 android.content.res.ColorStateList.valueOf(color));
+
         return button;
+    }
+
+    private void registerCallCallback() {
+
+        Call newCall = YapoloInCallService.currentCall;
+
+        if (observedCall == newCall) {
+            updateCallScreen();
+            return;
+        }
+
+        unregisterCallCallback();
+
+        observedCall = newCall;
+
+        if (observedCall == null) {
+            updateCallScreen();
+            return;
+        }
+
+        callback = new Call.Callback() {
+
+            @Override
+            public void onStateChanged(
+                    Call call, int state) {
+
+                super.onStateChanged(call, state);
+
+                runOnUiThread(() -> {
+                    if (!isFinishing()) {
+                        updateCallScreen();
+                    }
+                });
+            }
+
+            @Override
+            public void onDetailsChanged(
+                    Call call, Call.Details details) {
+
+                super.onDetailsChanged(call, details);
+
+                runOnUiThread(() -> {
+                    if (!isFinishing()) {
+                        updateCallScreen();
+                    }
+                });
+            }
+        };
+
+        observedCall.registerCallback(callback);
+
+        updateCallScreen();
+    }
+
+    private void unregisterCallCallback() {
+
+        if (observedCall != null && callback != null) {
+
+            try {
+                observedCall.unregisterCallback(callback);
+            } catch (Exception ignored) {
+            }
+        }
+
+        observedCall = null;
+        callback = null;
     }
 
     private void updateCallScreen() {
@@ -99,20 +173,25 @@ public class CallActivity extends Activity {
         Call call = YapoloInCallService.currentCall;
 
         if (call == null) {
+
             numberText.setText("Aucun appel");
             statusText.setText("Aucun appel actif.");
+
             answerButton.setEnabled(false);
             rejectButton.setEnabled(false);
             endButton.setEnabled(false);
+
             return;
         }
 
         String number = "Numéro inconnu";
 
         try {
-            if (call.getDetails() != null &&
-                    call.getDetails().getHandle() != null) {
-                number = call.getDetails().getHandle()
+            if (call.getDetails() != null
+                    && call.getDetails().getHandle() != null) {
+
+                number = call.getDetails()
+                        .getHandle()
                         .getSchemeSpecificPart();
             }
         } catch (Exception ignored) {
@@ -123,62 +202,73 @@ public class CallActivity extends Activity {
         int state = call.getState();
 
         if (state == Call.STATE_RINGING) {
+
             statusText.setText("APPEL ENTRANT");
+
             answerButton.setEnabled(true);
             rejectButton.setEnabled(true);
             endButton.setEnabled(false);
 
         } else if (state == Call.STATE_ACTIVE) {
+
             statusText.setText("APPEL EN COURS");
+
             answerButton.setEnabled(false);
             rejectButton.setEnabled(false);
             endButton.setEnabled(true);
 
-        } else if (state == Call.STATE_DIALING ||
-                state == Call.STATE_CONNECTING) {
-            statusText.setText("APPEL EN COURS DE CONNEXION");
+        } else if (state == Call.STATE_DIALING
+                || state == Call.STATE_CONNECTING) {
+
+            statusText.setText(
+                    "APPEL EN COURS DE CONNEXION");
+
             answerButton.setEnabled(false);
             rejectButton.setEnabled(false);
             endButton.setEnabled(true);
+
+        } else if (state == Call.STATE_DISCONNECTING) {
+
+            statusText.setText("FIN DE L'APPEL...");
+
+            answerButton.setEnabled(false);
+            rejectButton.setEnabled(false);
+            endButton.setEnabled(false);
+
+        } else if (state == Call.STATE_DISCONNECTED) {
+
+            statusText.setText("APPEL TERMINÉ");
+
+            answerButton.setEnabled(false);
+            rejectButton.setEnabled(false);
+            endButton.setEnabled(false);
 
         } else {
+
             statusText.setText("ÉTAT DE L'APPEL : " + state);
+
             answerButton.setEnabled(false);
             rejectButton.setEnabled(false);
             endButton.setEnabled(true);
         }
-    }
-
-    private void registerCallCallback() {
-
-        Call call = YapoloInCallService.currentCall;
-
-        if (call == null) return;
-
-        callback = new Call.Callback() {
-            @Override
-            public void onStateChanged(Call call, int state) {
-                runOnUiThread(() -> updateCallScreen());
-            }
-        };
-
-        call.registerCallback(callback);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        updateCallScreen();
+        registerCallCallback();
+    }
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        registerCallCallback();
     }
 
     @Override
     protected void onDestroy() {
-        Call call = YapoloInCallService.currentCall;
-
-        if (call != null && callback != null) {
-            call.unregisterCallback(callback);
-        }
-
+        unregisterCallCallback();
         super.onDestroy();
     }
 }
