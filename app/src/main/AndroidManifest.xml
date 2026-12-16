@@ -1,7 +1,7 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Connexion Internet -->
+    <!-- Internet -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- SMS -->
@@ -53,7 +53,7 @@
 
         </activity>
 
-        <!-- Réception des SMS -->
+        <!-- Réception SMS -->
         <receiver
             android:name=".SmsReceiver"
             android:exported="true"
@@ -65,10 +65,15 @@
 
         </receiver>
 
-        <!-- Clavier et appels -->
+        <!-- Dialer -->
         <activity
             android:name=".DialerActivity"
             android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.DIAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
 
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
