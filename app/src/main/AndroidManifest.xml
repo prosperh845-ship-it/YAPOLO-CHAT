@@ -1,7 +1,6 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- SMS -->
@@ -13,10 +12,8 @@
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
-    <!-- Contacts -->
+    <!-- Contacts et historique -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-
-    <!-- Historique des appels -->
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
 
     <application
@@ -24,7 +21,6 @@
         android:label="YAPOLO CHAT"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- Page principale -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -36,7 +32,7 @@
 
         </activity>
 
-        <!-- SMS -->
+        <!-- SMS principal -->
         <activity
             android:name=".SmsActivity"
             android:exported="true">
@@ -65,6 +61,35 @@
 
         </receiver>
 
+        <!-- Réception MMS -->
+        <receiver
+            android:name=".SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_WAP_PUSH">
+
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+
+        </receiver>
+
+        <!-- Réponse aux messages -->
+        <receiver
+            android:name=".SmsReceiver"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+
+        </receiver>
+
         <!-- Application téléphone -->
         <activity
             android:name=".DialerActivity"
@@ -78,7 +103,6 @@
 
         </activity>
 
-        <!-- Écran d'appel -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
@@ -86,7 +110,6 @@
             android:turnScreenOn="true"
             android:launchMode="singleTop" />
 
-        <!-- Service téléphonique -->
         <service
             android:name=".YapoloInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
