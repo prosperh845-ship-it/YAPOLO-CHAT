@@ -1,6 +1,8 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Internet -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- SMS -->
@@ -21,6 +23,7 @@
         android:label="YAPOLO CHAT"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
+        <!-- Page principale -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -32,7 +35,7 @@
 
         </activity>
 
-        <!-- SMS principal -->
+        <!-- Application SMS -->
         <activity
             android:name=".SmsActivity"
             android:exported="true">
@@ -49,7 +52,7 @@
 
         </activity>
 
-        <!-- Réception SMS -->
+        <!-- Un seul receiver pour SMS et MMS -->
         <receiver
             android:name=".SmsReceiver"
             android:exported="true"
@@ -57,19 +60,6 @@
 
             <intent-filter>
                 <action android:name="android.provider.Telephony.SMS_DELIVER" />
-            </intent-filter>
-
-        </receiver>
-
-        <!-- Réception MMS -->
-        <receiver
-            android:name=".SmsReceiver"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_WAP_PUSH">
-
-            <intent-filter>
-                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
-                <data android:mimeType="application/vnd.wap.mms-message" />
             </intent-filter>
 
         </receiver>
@@ -103,6 +93,7 @@
 
         </activity>
 
+        <!-- Écran d'appel -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
@@ -110,6 +101,7 @@
             android:turnScreenOn="true"
             android:launchMode="singleTop" />
 
+        <!-- Service téléphonique -->
         <service
             android:name=".YapoloInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
