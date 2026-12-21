@@ -1,4 +1,5 @@
 
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- TELEPHONE FEATURE -->
@@ -22,6 +23,9 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_MMS" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
+
+    <!-- NOTIFICATIONS -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- TELEPHONE -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
@@ -63,7 +67,7 @@
 
         </activity>
 
-        <!-- SMS RECEIVER -->
+        <!-- RECEIVE SMS -->
         <receiver
             android:name=".SmsReceiver"
             android:enabled="true"
@@ -76,7 +80,7 @@
 
         </receiver>
 
-        <!-- MMS RECEIVER -->
+        <!-- RECEIVE MMS -->
         <receiver
             android:name=".MmsReceiver"
             android:enabled="true"
@@ -90,7 +94,7 @@
 
         </receiver>
 
-        <!-- RESPOND VIA MESSAGE SERVICE -->
+        <!-- RESPOND VIA MESSAGE -->
         <service
             android:name=".RespondViaMessageService"
             android:enabled="true"
@@ -108,6 +112,19 @@
             </intent-filter>
 
         </service>
+
+        <!-- SMS STATUS RECEIVER -->
+        <receiver
+            android:name=".SmsStatusReceiver"
+            android:enabled="true"
+            android:exported="false">
+
+            <intent-filter>
+                <action android:name="com.yapolo.chat.SMS_SENT" />
+                <action android:name="com.yapolo.chat.SMS_DELIVERED" />
+            </intent-filter>
+
+        </receiver>
 
         <!-- DIALER ACTIVITY -->
         <activity
