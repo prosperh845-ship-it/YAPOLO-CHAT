@@ -1,8 +1,9 @@
 
 <?xml version="1.0" encoding="utf-8"?>
+
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Internet -->
+    <!-- CONNEXION INTERNET -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- SMS -->
@@ -10,11 +11,9 @@
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
 
-    <!-- Téléphone -->
+    <!-- TÉLÉPHONE -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-
-    <!-- Contacts et historique -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
 
@@ -23,7 +22,7 @@
         android:label="YAPOLO CHAT"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- Page principale -->
+        <!-- PAGE PRINCIPALE -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -35,15 +34,15 @@
 
         </activity>
 
-        <!-- Application SMS -->
+        <!-- SMS ACTIVITY -->
         <activity
             android:name=".SmsActivity"
             android:exported="true">
 
             <intent-filter>
                 <action android:name="android.intent.action.SENDTO" />
+
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
 
                 <data android:scheme="sms" />
                 <data android:scheme="smsto" />
@@ -53,9 +52,10 @@
 
         </activity>
 
-        <!-- Réception SMS -->
+        <!-- SMS RECEIVER -->
         <receiver
             android:name=".SmsReceiver"
+            android:enabled="true"
             android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
 
@@ -65,20 +65,22 @@
 
         </receiver>
 
-        <!-- Application téléphone -->
+        <!-- DIALER ACTIVITY -->
         <activity
             android:name=".DialerActivity"
             android:exported="true">
 
             <intent-filter>
                 <action android:name="android.intent.action.DIAL" />
+
                 <category android:name="android.intent.category.DEFAULT" />
+
                 <data android:scheme="tel" />
             </intent-filter>
 
         </activity>
 
-        <!-- Écran d'appel SIM -->
+        <!-- CALL ACTIVITY -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
@@ -86,7 +88,7 @@
             android:turnScreenOn="true"
             android:launchMode="singleTop" />
 
-        <!-- Service des appels SIM -->
+        <!-- YAPOLO IN CALL SERVICE -->
         <service
             android:name=".YapoloInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
