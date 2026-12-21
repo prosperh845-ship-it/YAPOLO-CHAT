@@ -24,9 +24,6 @@
     <uses-permission android:name="android.permission.RECEIVE_MMS" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
 
-    <!-- NOTIFICATIONS -->
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
     <!-- TELEPHONE -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -38,7 +35,7 @@
         android:label="YAPOLO CHAT"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <!-- MAIN ACTIVITY -->
+        <!-- MAIN SCREEN -->
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -50,7 +47,7 @@
 
         </activity>
 
-        <!-- SMS ACTIVITY -->
+        <!-- SMS SCREEN -->
         <activity
             android:name=".SmsActivity"
             android:exported="true">
@@ -58,7 +55,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.SENDTO" />
                 <category android:name="android.intent.category.DEFAULT" />
-
                 <data android:scheme="sms" />
                 <data android:scheme="smsto" />
                 <data android:scheme="mms" />
@@ -67,7 +63,7 @@
 
         </activity>
 
-        <!-- RECEIVE SMS -->
+        <!-- RECEIVED SMS -->
         <receiver
             android:name=".SmsReceiver"
             android:enabled="true"
@@ -80,7 +76,7 @@
 
         </receiver>
 
-        <!-- RECEIVE MMS -->
+        <!-- RECEIVED MMS -->
         <receiver
             android:name=".MmsReceiver"
             android:enabled="true"
@@ -104,7 +100,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
                 <category android:name="android.intent.category.DEFAULT" />
-
                 <data android:scheme="sms" />
                 <data android:scheme="smsto" />
                 <data android:scheme="mms" />
@@ -126,7 +121,7 @@
 
         </receiver>
 
-        <!-- DIALER ACTIVITY -->
+        <!-- DIALER -->
         <activity
             android:name=".DialerActivity"
             android:exported="true">
@@ -139,7 +134,7 @@
 
         </activity>
 
-        <!-- CALL ACTIVITY -->
+        <!-- CALL SCREEN -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
