@@ -35,9 +35,39 @@ jobs:
           test -f app/src/main/AndroidManifest.xml
           echo "Project files found."
 
+      - name: Inspect AndroidManifest
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("app/src/main/AndroidManifest.xml")
+          data = p.read_bytes()
+
+          print("MANIFEST FILE:", p)
+          print("FILE SIZE:", len(data))
+          print("FIRST 300 BYTES:")
+          print(repr(data[:300]))
+
+          print("FIRST 8 LINES:")
+          for i, line in enumerate(data.splitlines()[:8], 1):
+              print(i, repr(line))
+          PY
+
       - name: Check AndroidManifest XML
         run: |
-          python3 -c "import xml.etree.ElementTree as ET; ET.parse('app/src/main/AndroidManifest.xml'); print('AndroidManifest XML is valid')"
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          p = Path("app/src/main/AndroidManifest.xml")
+          data = p.read_bytes()
+
+          data = data.lstrip(b"\xef\xbb\xbf \t\r\n")
+
+          ET.fromstring(data)
+
+          print("AndroidManifest XML is valid")
+          PY
 
       - name: Build APK
         run: gradle assembleDebug --stacktrace --info
