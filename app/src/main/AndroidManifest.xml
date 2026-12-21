@@ -1,13 +1,27 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- TELEPHONE FEATURE -->
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+
+    <!-- PACKAGE VISIBILITY -->
+    <queries>
+        <intent>
+            <action android:name="android.provider.Telephony.SMS_DELIVER" />
+        </intent>
+    </queries>
+
     <!-- INTERNET -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- SMS -->
+    <!-- SMS AND MMS -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_MMS" />
+    <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" />
 
     <!-- TELEPHONE -->
     <uses-permission android:name="android.permission.CALL_PHONE" />
@@ -61,6 +75,39 @@
             </intent-filter>
 
         </receiver>
+
+        <!-- MMS RECEIVER -->
+        <receiver
+            android:name=".MmsReceiver"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_WAP_PUSH">
+
+            <intent-filter>
+                <action android:name="android.provider.Telephony.WAP_PUSH_DELIVER" />
+                <data android:mimeType="application/vnd.wap.mms-message" />
+            </intent-filter>
+
+        </receiver>
+
+        <!-- RESPOND VIA MESSAGE SERVICE -->
+        <service
+            android:name=".RespondViaMessageService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.SEND_RESPOND_VIA_MESSAGE">
+
+            <intent-filter>
+                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="sms" />
+                <data android:scheme="smsto" />
+                <data android:scheme="mms" />
+                <data android:scheme="mmsto" />
+            </intent-filter>
+
+        </service>
 
         <!-- DIALER ACTIVITY -->
         <activity
