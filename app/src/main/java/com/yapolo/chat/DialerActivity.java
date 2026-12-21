@@ -11,7 +11,6 @@ import android.os.Bundle;
 import android.provider.CallLog;
 import android.provider.ContactsContract;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.*;
 
 import java.util.ArrayList;
@@ -21,20 +20,17 @@ public class DialerActivity extends Activity {
     private LinearLayout root;
     private EditText numberInput;
     private LinearLayout content;
-    private final int PERMISSION_CODE = 201;
 
-    private final String[] permissions = {
-            Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_CONTACTS,
-            Manifest.permission.READ_CALL_LOG
-    };
+    private static final int REQUEST_CALL_PHONE = 201;
+    private static final int REQUEST_CONTACTS = 202;
+    private static final int REQUEST_CALL_LOG = 203;
+
+    private String pendingCallNumber = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         createInterface();
-        requestNeededPermissions();
     }
 
     private void createInterface() {
@@ -60,9 +56,14 @@ public class DialerActivity extends Activity {
         Button contactsTab = createButton("CONTACTS");
         Button recentTab = createButton("RÉCENTS");
 
-        tabs.addView(keypadTab, new LinearLayout.LayoutParams(0, -2, 1));
-        tabs.addView(contactsTab, new LinearLayout.LayoutParams(0, -2, 1));
-        tabs.addView(recentTab, new LinearLayout.LayoutParams(0, -2, 1));
+        tabs.addView(keypadTab,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        tabs.addView(contactsTab,
+                new LinearLayout.LayoutParams(0, -2, 1));
+
+        tabs.addView(recentTab,
+                new LinearLayout.LayoutParams(0, -2, 1));
 
         root.addView(tabs);
 
@@ -72,8 +73,8 @@ public class DialerActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(content);
 
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                -1, 0, 1));
+        root.addView(scroll,
+                new LinearLayout.LayoutParams(-1, 0, 1));
 
         Button back = createButton("RETOUR À YAPOLO SIM");
         back.setOnClickListener(v -> finish());
@@ -89,31 +90,14 @@ public class DialerActivity extends Activity {
     }
 
     private Button createButton(String text) {
+
         Button button = new Button(this);
         button.setText(text);
         button.setTextColor(0xFFFFFFFF);
         button.setBackgroundTintList(
                 android.content.res.ColorStateList.valueOf(0xFF168447));
+
         return button;
-    }
-
-    private void requestNeededPermissions() {
-
-        ArrayList<String> missing = new ArrayList<>();
-
-        for (String permission : permissions) {
-            if (checkSelfPermission(permission)
-                    != PackageManager.PERMISSION_GRANTED) {
-                missing.add(permission);
-            }
-        }
-
-        if (!missing.isEmpty()) {
-            requestPermissions(
-                    missing.toArray(new String[0]),
-                    PERMISSION_CODE
-            );
-        }
     }
 
     private void showKeypad() {
@@ -125,6 +109,7 @@ public class DialerActivity extends Activity {
         numberInput.setTextSize(22);
         numberInput.setInputType(3);
         numberInput.setSingleLine(true);
+
         content.addView(numberInput);
 
         String[][] keys = {
@@ -157,8 +142,11 @@ public class DialerActivity extends Activity {
         }
 
         Button delete = createButton("EFFACER");
+
         delete.setOnClickListener(v -> {
+
             String value = numberInput.getText().toString();
+
             if (!value.isEmpty()) {
                 numberInput.setText(
                         value.substring(0, value.length() - 1));
@@ -169,6 +157,7 @@ public class DialerActivity extends Activity {
 
         Button call = createButton("APPELER");
         call.setTextSize(19);
+
         call.setOnClickListener(v ->
                 makeCall(numberInput.getText().toString().trim()));
 
@@ -178,31 +167,41 @@ public class DialerActivity extends Activity {
     private void makeCall(String number) {
 
         if (number.isEmpty()) {
+
             Toast.makeText(this,
                     "Entrez un numéro.",
                     Toast.LENGTH_SHORT).show();
+
             return;
         }
 
         if (checkSelfPermission(Manifest.permission.CALL_PHONE)
                 != PackageManager.PERMISSION_GRANTED) {
 
-            requestPermissions(new String[]{
-                    Manifest.permission.CALL_PHONE
-            }, PERMISSION_CODE);
+            pendingCallNumber = number;
+
+            requestPermissions(
+                    new String[]{Manifest.permission.CALL_PHONE},
+                    REQUEST_CALL_PHONE);
 
             return;
         }
 
+        startSimCall(number);
+    }
+
+    private void startSimCall(String number) {
+
         try {
+
             Intent intent = new Intent(
                     Intent.ACTION_CALL,
-                    Uri.parse("tel:" + Uri.encode(number))
-            );
+                    Uri.fromParts("tel", number, null));
 
             startActivity(intent);
 
         } catch (Exception e) {
+
             Toast.makeText(this,
                     "Impossible de lancer l'appel.",
                     Toast.LENGTH_LONG).show();
@@ -218,17 +217,25 @@ public class DialerActivity extends Activity {
         heading.setTextSize(19);
         heading.setTextColor(0xFF1769AA);
         heading.setPadding(5, 15, 5, 15);
+
         content.addView(heading);
 
         if (checkSelfPermission(Manifest.permission.READ_CONTACTS)
                 != PackageManager.PERMISSION_GRANTED) {
+
             addText("Autorisez l'accès aux contacts du téléphone.");
+
+            requestPermissions(
+                    new String[]{Manifest.permission.READ_CONTACTS},
+                    REQUEST_CONTACTS);
+
             return;
         }
 
         Cursor cursor = null;
 
         try {
+
             cursor = getContentResolver().query(
                     ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                     new String[]{
@@ -237,8 +244,7 @@ public class DialerActivity extends Activity {
                     },
                     null,
                     null,
-                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME
-            );
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME);
 
             if (cursor == null || cursor.getCount() == 0) {
                 addText("Aucun contact trouvé.");
@@ -251,25 +257,31 @@ public class DialerActivity extends Activity {
                 String phone = cursor.getString(1);
 
                 Button contact = new Button(this);
+
                 contact.setText(
                         (name == null ? "Contact" : name)
-                                + "\n" + phone
-                );
+                                + "\n" + phone);
 
                 contact.setTextColor(0xFF171717);
-                contact.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                contact.setGravity(
+                        Gravity.START | Gravity.CENTER_VERTICAL);
 
                 contact.setOnClickListener(v -> {
+
                     showKeypad();
                     numberInput.setText(phone);
+
                 });
 
                 content.addView(contact);
             }
 
         } catch (Exception e) {
+
             addText("Erreur de lecture des contacts.");
+
         } finally {
+
             if (cursor != null) {
                 cursor.close();
             }
@@ -285,29 +297,35 @@ public class DialerActivity extends Activity {
         heading.setTextSize(19);
         heading.setTextColor(0xFF1769AA);
         heading.setPadding(5, 15, 5, 15);
+
         content.addView(heading);
 
         if (checkSelfPermission(Manifest.permission.READ_CALL_LOG)
                 != PackageManager.PERMISSION_GRANTED) {
+
             addText("Autorisez l'accès à l'historique des appels.");
+
+            requestPermissions(
+                    new String[]{Manifest.permission.READ_CALL_LOG},
+                    REQUEST_CALL_LOG);
+
             return;
         }
 
         Cursor cursor = null;
 
         try {
+
             cursor = getContentResolver().query(
                     CallLog.Calls.CONTENT_URI,
                     new String[]{
                             CallLog.Calls.CACHED_NAME,
                             CallLog.Calls.NUMBER,
-                            CallLog.Calls.TYPE,
-                            CallLog.Calls.DATE
+                            CallLog.Calls.TYPE
                     },
                     null,
                     null,
-                    CallLog.Calls.DATE + " DESC"
-            );
+                    CallLog.Calls.DATE + " DESC");
 
             if (cursor == null || cursor.getCount() == 0) {
                 addText("Aucun appel récent.");
@@ -335,18 +353,21 @@ public class DialerActivity extends Activity {
                 }
 
                 Button item = new Button(this);
+
                 item.setText(
-                        direction + "\n" +
-                        (name == null ? "" : name + "\n") +
-                        phone
-                );
+                        direction + "\n"
+                                + (name == null ? "" : name + "\n")
+                                + (phone == null ? "" : phone));
 
                 item.setTextColor(0xFF171717);
-                item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                item.setGravity(
+                        Gravity.START | Gravity.CENTER_VERTICAL);
 
                 item.setOnClickListener(v -> {
+
                     showKeypad();
-                    numberInput.setText(phone);
+                    numberInput.setText(phone == null ? "" : phone);
+
                 });
 
                 content.addView(item);
@@ -354,8 +375,11 @@ public class DialerActivity extends Activity {
             }
 
         } catch (Exception e) {
+
             addText("Erreur de lecture des appels.");
+
         } finally {
+
             if (cursor != null) {
                 cursor.close();
             }
@@ -363,11 +387,13 @@ public class DialerActivity extends Activity {
     }
 
     private void addText(String text) {
+
         TextView view = new TextView(this);
         view.setText(text);
         view.setTextSize(16);
         view.setTextColor(0xFF171717);
         view.setPadding(10, 15, 10, 15);
+
         content.addView(view);
     }
 
@@ -380,10 +406,42 @@ public class DialerActivity extends Activity {
         super.onRequestPermissionsResult(
                 requestCode, permissions, grantResults);
 
-        if (requestCode == PERMISSION_CODE) {
-            Toast.makeText(this,
-                    "Autorisations mises à jour. Réessayez la fonction souhaitée.",
-                    Toast.LENGTH_LONG).show();
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+
+        if (requestCode == REQUEST_CALL_PHONE) {
+
+            if (granted && !pendingCallNumber.isEmpty()) {
+
+                String number = pendingCallNumber;
+                pendingCallNumber = "";
+
+                startSimCall(number);
+
+            } else {
+
+                pendingCallNumber = "";
+
+                Toast.makeText(this,
+                        "Autorisation d'appel refusée.",
+                        Toast.LENGTH_SHORT).show();
+            }
+
+        } else if (requestCode == REQUEST_CONTACTS) {
+
+            if (granted) {
+                showContacts();
+            } else {
+                addText("Accès aux contacts refusé.");
+            }
+
+        } else if (requestCode == REQUEST_CALL_LOG) {
+
+            if (granted) {
+                showRecentCalls();
+            } else {
+                addText("Accès à l'historique refusé.");
+            }
         }
     }
 }
