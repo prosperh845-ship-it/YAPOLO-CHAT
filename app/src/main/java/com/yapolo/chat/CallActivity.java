@@ -11,6 +11,7 @@ import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.content.Intent;
 import android.telecom.Call;
 
 public class CallActivity extends Activity {
@@ -31,8 +32,11 @@ public class CallActivity extends Activity {
     private final Runnable refreshRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!isFinishing()) {
+
+            if (!isFinishing() && !isDestroyed()) {
+
                 registerCallCallback();
+
                 handler.postDelayed(this, 500);
             }
         }
@@ -42,11 +46,9 @@ public class CallActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Kwerekana écran hejuru ya lock screen.
         setShowWhenLocked(true);
         setTurnScreenOn(true);
 
-        // Kugumiza écran yaka igihe appel iriko irakorwa.
         getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
         );
@@ -58,12 +60,14 @@ public class CallActivity extends Activity {
     private void createScreen() {
 
         LinearLayout layout = new LinearLayout(this);
+
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setGravity(Gravity.CENTER);
         layout.setPadding(25, 30, 25, 30);
         layout.setBackgroundColor(Color.WHITE);
 
         TextView title = new TextView(this);
+
         title.setText("YAPOLO CHAT");
         title.setTextSize(27);
         title.setTextColor(Color.rgb(22, 132, 71));
@@ -73,6 +77,7 @@ public class CallActivity extends Activity {
         layout.addView(title);
 
         numberText = new TextView(this);
+
         numberText.setTextSize(25);
         numberText.setTextColor(Color.BLACK);
         numberText.setGravity(Gravity.CENTER);
@@ -81,6 +86,7 @@ public class CallActivity extends Activity {
         layout.addView(numberText);
 
         statusText = new TextView(this);
+
         statusText.setTextSize(18);
         statusText.setTextColor(Color.rgb(23, 105, 170));
         statusText.setGravity(Gravity.CENTER);
@@ -89,22 +95,34 @@ public class CallActivity extends Activity {
         layout.addView(statusText);
 
         answerButton = makeButton(
-                "RÉPONDRE", 0xFF168447);
+                "RÉPONDRE",
+                0xFF168447
+        );
 
         rejectButton = makeButton(
-                "REFUSER", 0xFF171717);
+                "REFUSER",
+                0xFF171717
+        );
 
         endButton = makeButton(
-                "TERMINER L'APPEL", 0xFF1769AA);
+                "TERMINER L'APPEL",
+                0xFF1769AA
+        );
 
-        answerButton.setOnClickListener(v ->
-                YapoloInCallService.answerCall());
+        answerButton.setOnClickListener(v -> {
+            YapoloInCallService.answerCall();
+            updateCallScreen();
+        });
 
-        rejectButton.setOnClickListener(v ->
-                YapoloInCallService.rejectCall());
+        rejectButton.setOnClickListener(v -> {
+            YapoloInCallService.rejectCall();
+            updateCallScreen();
+        });
 
-        endButton.setOnClickListener(v ->
-                YapoloInCallService.endCall());
+        endButton.setOnClickListener(v -> {
+            YapoloInCallService.endCall();
+            updateCallScreen();
+        });
 
         layout.addView(answerButton);
         layout.addView(rejectButton);
@@ -122,7 +140,8 @@ public class CallActivity extends Activity {
         button.setTextSize(16);
 
         button.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(color));
+                android.content.res.ColorStateList.valueOf(color)
+        );
 
         return button;
     }
@@ -149,11 +168,13 @@ public class CallActivity extends Activity {
 
             @Override
             public void onStateChanged(
-                    Call call, int state) {
+                    Call call,
+                    int state) {
 
                 super.onStateChanged(call, state);
 
                 runOnUiThread(() -> {
+
                     if (!isFinishing()) {
                         registerCallCallback();
                     }
@@ -162,11 +183,13 @@ public class CallActivity extends Activity {
 
             @Override
             public void onDetailsChanged(
-                    Call call, Call.Details details) {
+                    Call call,
+                    Call.Details details) {
 
                 super.onDetailsChanged(call, details);
 
                 runOnUiThread(() -> {
+
                     if (!isFinishing()) {
                         updateCallScreen();
                     }
@@ -175,8 +198,11 @@ public class CallActivity extends Activity {
         };
 
         try {
+
             observedCall.registerCallback(callback);
+
         } catch (Exception e) {
+
             observedCall = null;
             callback = null;
         }
@@ -200,6 +226,12 @@ public class CallActivity extends Activity {
 
     private void updateCallScreen() {
 
+        if (numberText == null
+                || statusText == null
+                || answerButton == null) {
+            return;
+        }
+
         Call call = YapoloInCallService.currentCall;
 
         if (call == null) {
@@ -217,6 +249,7 @@ public class CallActivity extends Activity {
         String number = "Numéro inconnu";
 
         try {
+
             if (call.getDetails() != null
                     && call.getDetails().getHandle() != null) {
 
@@ -224,6 +257,7 @@ public class CallActivity extends Activity {
                         .getHandle()
                         .getSchemeSpecificPart();
             }
+
         } catch (Exception ignored) {
         }
 
@@ -251,7 +285,16 @@ public class CallActivity extends Activity {
                 || state == Call.STATE_CONNECTING) {
 
             statusText.setText(
-                    "APPEL EN COURS DE CONNEXION");
+                    "APPEL EN COURS DE CONNEXION"
+            );
+
+            answerButton.setEnabled(false);
+            rejectButton.setEnabled(false);
+            endButton.setEnabled(true);
+
+        } else if (state == Call.STATE_HOLDING) {
+
+            statusText.setText("APPEL EN ATTENTE");
 
             answerButton.setEnabled(false);
             rejectButton.setEnabled(false);
@@ -298,7 +341,7 @@ public class CallActivity extends Activity {
     }
 
     @Override
-    protected void onNewIntent(android.content.Intent intent) {
+    protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
 
         setIntent(intent);
@@ -307,6 +350,7 @@ public class CallActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+
         handler.removeCallbacks(refreshRunnable);
         unregisterCallCallback();
 
