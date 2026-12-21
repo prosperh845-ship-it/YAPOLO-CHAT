@@ -27,11 +27,9 @@ public class YapoloInCallService extends InCallService {
     public void onCallAdded(Call call) {
         super.onCallAdded(call);
 
-        if (call == null) {
-            return;
-        }
+        if (call == null) return;
 
-        Log.d(TAG, "Nouvel appel détecté");
+        Log.d(TAG, "Nouvel appel SIM détecté");
 
         if (!activeCalls.contains(call)) {
             activeCalls.add(call);
@@ -40,14 +38,9 @@ public class YapoloInCallService extends InCallService {
         Call.Callback callback = new Call.Callback() {
 
             @Override
-            public void onStateChanged(
-                    Call changedCall,
-                    int state) {
-
+            public void onStateChanged(Call changedCall, int state) {
                 super.onStateChanged(changedCall, state);
-
                 selectCurrentCall();
-
                 Log.d(TAG, "État appel : " + state);
             }
 
@@ -57,17 +50,14 @@ public class YapoloInCallService extends InCallService {
                     Call.Details details) {
 
                 super.onDetailsChanged(changedCall, details);
-
                 selectCurrentCall();
             }
         };
 
         callbacks.put(call, callback);
-
         call.registerCallback(callback);
 
         selectCurrentCall();
-
         openCallScreen();
     }
 
@@ -75,9 +65,7 @@ public class YapoloInCallService extends InCallService {
     public void onCallRemoved(Call call) {
         super.onCallRemoved(call);
 
-        if (call == null) {
-            return;
-        }
+        if (call == null) return;
 
         Call.Callback callback = callbacks.remove(call);
 
@@ -90,10 +78,9 @@ public class YapoloInCallService extends InCallService {
         }
 
         activeCalls.remove(call);
-
         selectCurrentCall();
 
-        Log.d(TAG, "Appel terminé");
+        Log.d(TAG, "Appel SIM terminé");
     }
 
     private void selectCurrentCall() {
@@ -109,7 +96,7 @@ public class YapoloInCallService extends InCallService {
             }
         }
 
-        // Ensuite les appels encore actifs
+        // Autres appels en cours
         for (Call call : activeCalls) {
 
             int state = call.getState();
@@ -133,17 +120,15 @@ public class YapoloInCallService extends InCallService {
             );
 
             intent.addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK |
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP
             );
 
             startActivity(intent);
 
         } catch (Exception e) {
 
-            Log.e(TAG,
-                    "Erreur ouverture écran d'appel",
-                    e);
+            Log.e(TAG, "Erreur ouverture écran appel", e);
         }
     }
 
@@ -168,7 +153,6 @@ public class YapoloInCallService extends InCallService {
 
             try {
                 call.answer(VideoProfile.STATE_AUDIO_ONLY);
-
             } catch (Exception e) {
                 Log.e(TAG, "Erreur réponse appel", e);
             }
@@ -184,7 +168,6 @@ public class YapoloInCallService extends InCallService {
 
             try {
                 call.reject(false, null);
-
             } catch (Exception e) {
                 Log.e(TAG, "Erreur refus appel", e);
             }
@@ -204,7 +187,6 @@ public class YapoloInCallService extends InCallService {
 
                 try {
                     call.disconnect();
-
                 } catch (Exception e) {
                     Log.e(TAG, "Erreur fin appel", e);
                 }
