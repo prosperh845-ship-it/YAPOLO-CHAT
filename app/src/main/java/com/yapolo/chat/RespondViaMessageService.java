@@ -15,13 +15,15 @@ public class RespondViaMessageService extends Service {
 
     private static final String TAG = "YAPOLO_SMS_REPLY";
 
+    private static final String ACTION_RESPOND_VIA_MESSAGE =
+            "android.intent.action.RESPOND_VIA_MESSAGE";
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
 
         try {
             if (intent == null ||
-                    !Intent.ACTION_RESPOND_VIA_MESSAGE.equals(
-                            intent.getAction())) {
+                    !ACTION_RESPOND_VIA_MESSAGE.equals(intent.getAction())) {
                 stopSelf(startId);
                 return START_NOT_STICKY;
             }
@@ -58,6 +60,8 @@ public class RespondViaMessageService extends Service {
                 smsManager.sendTextMessage(
                         number, null, message, null, null);
             }
+
+            Log.d(TAG, "SMS envoyé à " + number);
 
         } catch (Exception e) {
             Log.e(TAG, "Erreur pendant l'envoi du SMS", e);
