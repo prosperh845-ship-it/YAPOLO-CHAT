@@ -44,6 +44,7 @@
                 <action android:name="android.intent.action.SENDTO" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+
                 <data android:scheme="sms" />
                 <data android:scheme="smsto" />
                 <data android:scheme="mms" />
@@ -52,7 +53,7 @@
 
         </activity>
 
-        <!-- Un seul receiver pour SMS et MMS -->
+        <!-- Réception SMS -->
         <receiver
             android:name=".SmsReceiver"
             android:exported="true"
@@ -60,22 +61,6 @@
 
             <intent-filter>
                 <action android:name="android.provider.Telephony.SMS_DELIVER" />
-            </intent-filter>
-
-        </receiver>
-
-        <!-- Réponse aux messages -->
-        <receiver
-            android:name=".SmsReceiver"
-            android:exported="true">
-
-            <intent-filter>
-                <action android:name="android.intent.action.RESPOND_VIA_MESSAGE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="sms" />
-                <data android:scheme="smsto" />
-                <data android:scheme="mms" />
-                <data android:scheme="mmsto" />
             </intent-filter>
 
         </receiver>
@@ -93,7 +78,7 @@
 
         </activity>
 
-        <!-- Écran d'appel -->
+        <!-- Écran d'appel SIM -->
         <activity
             android:name=".CallActivity"
             android:exported="false"
@@ -101,7 +86,7 @@
             android:turnScreenOn="true"
             android:launchMode="singleTop" />
 
-        <!-- Service téléphonique -->
+        <!-- Service des appels SIM -->
         <service
             android:name=".YapoloInCallService"
             android:permission="android.permission.BIND_INCALL_SERVICE"
