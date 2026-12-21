@@ -1,18 +1,27 @@
 
+
 package com.yapolo.chat;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import android.util.Log;
 
+import androidx.core.app.NotificationCompat;
+
 public class SmsReceiver extends BroadcastReceiver {
 
     private static final String TAG = "YAPOLO_SMS";
+    private static final String CHANNEL_ID = "yapolo_sms_messages";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -37,7 +46,6 @@ public class SmsReceiver extends BroadcastReceiver {
             }
 
             StringBuilder body = new StringBuilder();
-
             String address = null;
             long date = System.currentTimeMillis();
 
@@ -64,6 +72,8 @@ public class SmsReceiver extends BroadcastReceiver {
                 return;
             }
 
+            // ENREGISTRER LE SMS DANS INBOX
+
             ContentValues values = new ContentValues();
 
             values.put(Telephony.Sms.ADDRESS, address);
@@ -76,11 +86,10 @@ public class SmsReceiver extends BroadcastReceiver {
                     Telephony.Sms.MESSAGE_TYPE_INBOX
             );
 
-            Uri inboxUri =
-                    Telephony.Sms.Inbox.CONTENT_URI;
-
-            Uri result = context.getContentResolver()
-                    .insert(inboxUri, values);
+            Uri result = context.getContentResolver().insert(
+                    Telephony.Sms.Inbox.CONTENT_URI,
+                    values
+            );
 
             if (result != null) {
                 Log.d(TAG, "SMS enregistré avec succès.");
@@ -88,17 +97,117 @@ public class SmsReceiver extends BroadcastReceiver {
                 Log.e(TAG, "Échec de l'enregistrement SMS.");
             }
 
+            // ENVOYER UNE NOTIFICATION
+
+            showSmsNotification(
+                    context,
+                    address,
+                    body.toString()
+            );
+
         } catch (SecurityException e) {
 
-            Log.e(TAG,
-                    "Permission SMS insuffisante.",
-                    e);
+            Log.e(TAG, "Permission SMS ou notification insuffisante.", e);
 
         } catch (Exception e) {
 
-            Log.e(TAG,
-                    "Erreur pendant la réception SMS.",
-                    e);
+            Log.e(TAG, "Erreur pendant la réception SMS.", e);
+        }
+    }
+
+    private void showSmsNotification(
+            Context context,
+            String address,
+            String message
+    ) {
+
+        try {
+
+            NotificationManager manager =
+                    (NotificationManager) context.getSystemService(
+                            Context.NOTIFICATION_SERVICE
+                    );
+
+            if (manager == null) {
+                return;
+            }
+
+            // CREER LE CANAL DE NOTIFICATION
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+
+                NotificationChannel channel =
+                        new NotificationChannel(
+                                CHANNEL_ID,
+                                "Messages YAPOLO CHAT",
+                                NotificationManager.IMPORTANCE_HIGH
+                        );
+
+                channel.setDescription(
+                        "Notifications des SMS reçus"
+                );
+
+                channel.enableVibration(true);
+                channel.setLockscreenVisibility(
+                        Notification.VISIBILITY_PRIVATE
+                );
+
+                manager.createNotificationChannel(channel);
+            }
+
+            // OUVRIR YAPOLO CHAT EN APPUYANT SUR LA NOTIFICATION
+
+            Intent openIntent =
+                    new Intent(context, SmsActivity.class);
+
+            openIntent.setFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_CLEAR_TOP
+            );
+
+            PendingIntent pendingIntent =
+                    PendingIntent.getActivity(
+                            context,
+                            (int) System.currentTimeMillis(),
+                            openIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT
+                                    | PendingIntent.FLAG_IMMUTABLE
+                    );
+
+            // CONSTRUIRE LA NOTIFICATION
+
+            NotificationCompat.Builder builder =
+                    new NotificationCompat.Builder(
+                            context,
+                            CHANNEL_ID
+                    )
+                    .setSmallIcon(android.R.drawable.sym_action_email)
+                    .setContentTitle("Nouveau SMS : " + address)
+                    .setContentText(message)
+                    .setStyle(
+                            new NotificationCompat.BigTextStyle()
+                                    .bigText(message)
+                    )
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setAutoCancel(true)
+                    .setDefaults(NotificationCompat.DEFAULT_ALL)
+                    .setContentIntent(pendingIntent);
+
+            manager.notify(
+                    (int) (System.currentTimeMillis() & 0x7fffffff),
+                    builder.build()
+            );
+
+            Log.d(TAG, "Notification SMS envoyée.");
+
+        } catch (SecurityException e) {
+
+            Log.e(TAG, "Permission de notification refusée.", e);
+
+        } catch (Exception e) {
+
+            Log.e(TAG, "Erreur notification SMS.", e);
         }
     }
 }
