@@ -4,11 +4,9 @@ package com.yapolo.chat;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
-import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.Manifest;
@@ -17,7 +15,6 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.provider.Telephony;
 import android.provider.ContactsContract;
@@ -32,7 +29,6 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 public class SmsActivity extends Activity {
@@ -54,14 +50,6 @@ public class SmsActivity extends Activity {
     private static final String PREFS = "YAPOLO_SMS_SETTINGS";
     private static final String KEY_DELIVERY = "delivery_report";
     private static final String KEY_SENT_REPORT = "sent_report";
-
-    private static final String ACTION_SENT =
-            "com.yapolo.chat.SMS_SENT";
-
-    private static final String ACTION_DELIVERED =
-            "com.yapolo.chat.SMS_DELIVERED";
-
-    private BroadcastReceiver smsStatusReceiver;
 
     private final Set<Long> selectedMessages = new HashSet<>();
 
@@ -89,7 +77,6 @@ public class SmsActivity extends Activity {
         preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
 
         createInterface();
-
         requestSmsPermissions();
     }
 
@@ -122,26 +109,6 @@ public class SmsActivity extends Activity {
         }
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        registerSmsReceiver();
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-
-        if (smsStatusReceiver != null) {
-            try {
-                unregisterReceiver(smsStatusReceiver);
-            } catch (Exception ignored) {
-            }
-
-            smsStatusReceiver = null;
-        }
-    }
-
     private GradientDrawable roundedBackground(
             int color, int radius) {
 
@@ -165,108 +132,6 @@ public class SmsActivity extends Activity {
         }
 
         return text;
-    }
-
-    private void registerSmsReceiver() {
-
-        if (smsStatusReceiver != null) return;
-
-        smsStatusReceiver = new BroadcastReceiver() {
-
-            @Override
-            public void onReceive(Context context, Intent intent) {
-
-                if (intent == null) return;
-
-                Uri messageUri = intent.getData();
-
-                if (messageUri == null) return;
-
-                if (ACTION_SENT.equals(intent.getAction())) {
-
-                    if (getResultCode() == Activity.RESULT_OK) {
-
-                        boolean deliveryEnabled =
-                                preferences.getBoolean(
-                                        KEY_DELIVERY, true);
-
-                        if (!deliveryEnabled) {
-                            ContentValues values =
-                                    new ContentValues();
-
-                            values.put(
-                                    Telephony.Sms.STATUS,
-                                    Telephony.Sms.STATUS_NONE
-                            );
-
-                            getContentResolver().update(
-                                    messageUri, values, null, null);
-                        }
-
-                        Toast.makeText(context,
-                                "SMS envoyé.",
-                                Toast.LENGTH_SHORT).show();
-
-                    } else {
-
-                        ContentValues values =
-                                new ContentValues();
-
-                        values.put(
-                                Telephony.Sms.STATUS,
-                                Telephony.Sms.STATUS_FAILED
-                        );
-
-                        getContentResolver().update(
-                                messageUri, values, null, null);
-
-                        Toast.makeText(context,
-                                "Échec de l'envoi du SMS.",
-                                Toast.LENGTH_LONG).show();
-                    }
-
-                } else if (ACTION_DELIVERED.equals(intent.getAction())) {
-
-                    if (getResultCode() == Activity.RESULT_OK) {
-
-                        ContentValues values =
-                                new ContentValues();
-
-                        values.put(
-                                Telephony.Sms.STATUS,
-                                Telephony.Sms.STATUS_COMPLETE
-                        );
-
-                        getContentResolver().update(
-                                messageUri, values, null, null);
-
-                        Toast.makeText(context,
-                                "Rapport de livraison reçu.",
-                                Toast.LENGTH_SHORT).show();
-                    }
-                }
-
-                if (conversationOpen && currentNumber != null) {
-                    showConversation(currentNumber);
-                } else {
-                    loadMessages();
-                }
-            }
-        };
-
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(ACTION_SENT);
-        filter.addAction(ACTION_DELIVERED);
-
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(
-                    smsStatusReceiver,
-                    filter,
-                    Context.RECEIVER_NOT_EXPORTED
-            );
-        } else {
-            registerReceiver(smsStatusReceiver, filter);
-        }
     }
 
     private void createInterface() {
@@ -385,7 +250,6 @@ public class SmsActivity extends Activity {
             Button refresh = new Button(this);
             refresh.setText("↻");
             refresh.setTextSize(20);
-
             refresh.setOnClickListener(v -> loadMessages());
 
             toolbar.addView(refresh);
@@ -454,7 +318,6 @@ public class SmsActivity extends Activity {
             if (cursor != null) cursor.close();
         }
 
-        // Recherche de secours avec le format local/international.
         Cursor phones = null;
 
         try {
@@ -796,6 +659,8 @@ public class SmsActivity extends Activity {
                 statusText = " • Échec";
             } else if (status == Telephony.Sms.STATUS_COMPLETE) {
                 statusText = " • ✓✓";
+            } else if (status == Telephony.Sms.STATUS_PENDING) {
+                statusText = " • En attente";
             } else {
                 statusText = " • ✓";
             }
@@ -1011,6 +876,22 @@ public class SmsActivity extends Activity {
                 .show();
     }
 
+    private PendingIntent createStatusPendingIntent(
+            String action, Uri messageUri, int requestCode) {
+
+        Intent intent = new Intent(this, SmsStatusReceiver.class);
+        intent.setAction(action);
+        intent.setData(messageUri);
+
+        return PendingIntent.getBroadcast(
+                this,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT |
+                        PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
     private void sendSms(String number, String message) {
 
         if (number.isEmpty() || message.isEmpty()) {
@@ -1031,10 +912,9 @@ public class SmsActivity extends Activity {
             return;
         }
 
-        try {
+        Uri sentUri = null;
 
-            boolean sentEnabled =
-                    preferences.getBoolean(KEY_SENT_REPORT, true);
+        try {
 
             boolean deliveryEnabled =
                     preferences.getBoolean(KEY_DELIVERY, true);
@@ -1053,7 +933,7 @@ public class SmsActivity extends Activity {
                     ? Telephony.Sms.STATUS_PENDING
                     : Telephony.Sms.STATUS_NONE);
 
-            Uri sentUri = getContentResolver().insert(
+            sentUri = getContentResolver().insert(
                     Telephony.Sms.Sent.CONTENT_URI, values);
 
             if (sentUri == null) {
@@ -1079,22 +959,12 @@ public class SmsActivity extends Activity {
 
             for (int i = 0; i < parts.size(); i++) {
 
-                PendingIntent sentPending = null;
-
-                if (sentEnabled) {
-
-                    Intent sentIntent = new Intent(ACTION_SENT);
-                    sentIntent.setPackage(getPackageName());
-                    sentIntent.setData(sentUri);
-
-                    sentPending = PendingIntent.getBroadcast(
-                            this,
-                            requestCode + i,
-                            sentIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT |
-                                    PendingIntent.FLAG_IMMUTABLE
-                    );
-                }
+                PendingIntent sentPending =
+                        createStatusPendingIntent(
+                                SmsStatusReceiver.ACTION_SENT,
+                                sentUri,
+                                requestCode + i
+                        );
 
                 sentIntents.add(sentPending);
 
@@ -1102,19 +972,12 @@ public class SmsActivity extends Activity {
 
                 if (deliveryEnabled) {
 
-                    Intent deliveredIntent =
-                            new Intent(ACTION_DELIVERED);
-
-                    deliveredIntent.setPackage(getPackageName());
-                    deliveredIntent.setData(sentUri);
-
-                    deliveryPending = PendingIntent.getBroadcast(
-                            this,
-                            requestCode + 1000 + i,
-                            deliveredIntent,
-                            PendingIntent.FLAG_UPDATE_CURRENT |
-                                    PendingIntent.FLAG_IMMUTABLE
-                    );
+                    deliveryPending =
+                            createStatusPendingIntent(
+                                    SmsStatusReceiver.ACTION_DELIVERED,
+                                    sentUri,
+                                    requestCode + 1000 + i
+                            );
                 }
 
                 deliveryIntents.add(deliveryPending);
@@ -1126,7 +989,7 @@ public class SmsActivity extends Activity {
                         number,
                         null,
                         parts,
-                        sentEnabled ? sentIntents : null,
+                        sentIntents,
                         deliveryEnabled ? deliveryIntents : null
                 );
 
@@ -1136,7 +999,7 @@ public class SmsActivity extends Activity {
                         number,
                         null,
                         message,
-                        sentEnabled ? sentIntents.get(0) : null,
+                        sentIntents.get(0),
                         deliveryEnabled
                                 ? deliveryIntents.get(0) : null
                 );
@@ -1149,6 +1012,21 @@ public class SmsActivity extends Activity {
             showConversation(number);
 
         } catch (Exception e) {
+
+            if (sentUri != null) {
+                try {
+                    ContentValues failed = new ContentValues();
+                    failed.put(
+                            Telephony.Sms.STATUS,
+                            Telephony.Sms.STATUS_FAILED
+                    );
+
+                    getContentResolver().update(
+                            sentUri, failed, null, null
+                    );
+                } catch (Exception ignored) {
+                }
+            }
 
             Toast.makeText(this,
                     "Erreur d'envoi : " + e.getMessage(),
