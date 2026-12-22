@@ -4,11 +4,13 @@ package com.yapolo.chat;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.Manifest;
@@ -23,6 +25,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Telephony;
 import android.provider.ContactsContract;
@@ -57,6 +60,42 @@ public class SmsActivity extends Activity {
     private boolean selectionMode = false;
 
     private SharedPreferences preferences;
+
+    private boolean statusReceiverRegistered = false;
+
+    private final BroadcastReceiver statusUpdateReceiver =
+            new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+
+            if (intent == null) return;
+
+            if (SmsStatusReceiver.ACTION_STATUS_UPDATED.equals(
+                    intent.getAction())) {
+
+                if (conversationOpen && currentNumber != null) {
+
+                    String draft = "";
+
+                    if (messageInput != null) {
+                        draft = messageInput.getText().toString();
+                    }
+
+                    showConversationPreservingSelection();
+
+                    if (messageInput != null) {
+                        messageInput.setText(draft);
+                        messageInput.setSelection(
+                                messageInput.length()
+                        );
+                    }
+
+                    scrollView.post(() ->
+                            scrollView.fullScroll(View.FOCUS_DOWN));
+                }
+            }
+        }
+    };
 
     private static final String PREFS = "YAPOLO_SMS_SETTINGS";
 
@@ -239,6 +278,46 @@ public class SmsActivity extends Activity {
         requestSmsPermissions();
     }
 
+    // RECEIVER YO KWAKIRA AMAHINDUKA YA RAPPORT SMS
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+
+        if (!statusReceiverRegistered) {
+
+            IntentFilter filter = new IntentFilter(
+                    SmsStatusReceiver.ACTION_STATUS_UPDATED
+            );
+
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(
+                        statusUpdateReceiver,
+                        filter,
+                        Context.RECEIVER_NOT_EXPORTED
+                );
+            } else {
+                registerReceiver(
+                        statusUpdateReceiver,
+                        filter
+                );
+            }
+
+            statusReceiverRegistered = true;
+        }
+    }
+
+    @Override
+    protected void onPause() {
+
+        if (statusReceiverRegistered) {
+            unregisterReceiver(statusUpdateReceiver);
+            statusReceiverRegistered = false;
+        }
+
+        super.onPause();
+    }
+
     private void requestSmsPermissions() {
         ArrayList<String> missing = new ArrayList<>();
 
@@ -335,7 +414,6 @@ public class SmsActivity extends Activity {
         messagesLayout = new LinearLayout(this);
         messagesLayout.setOrientation(LinearLayout.VERTICAL);
 
-        // MARGE DE 16dp A GAUCHE ET A DROITE
         float density = getResources().getDisplayMetrics().density;
         int sidePadding = (int) (16 * density);
 
@@ -774,7 +852,6 @@ public class SmsActivity extends Activity {
                 false
         );
 
-        // WRAP_CONTENT : la bulle suit la longueur du message.
         LinearLayout.LayoutParams bubbleParams =
                 new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -796,7 +873,6 @@ public class SmsActivity extends Activity {
         bubble.setHorizontallyScrolling(false);
         bubble.setSingleLine(false);
 
-        // Espacement interne de la bulle.
         bubble.setPadding(
                 (int) (12 * density),
                 (int) (8 * density),
@@ -829,6 +905,15 @@ public class SmsActivity extends Activity {
                 secondaryTextColor(),
                 false
         );
+
+        // IBIMENYETSO VY'UBURURU IYO LIVRAISON YEMEJWE
+
+        if (sent
+                && status == Telephony.Sms.STATUS_COMPLETE
+                && showSentReport) {
+
+            info.setTextColor(0xFF2196F3);
+        }
 
         LinearLayout.LayoutParams infoParams =
                 new LinearLayout.LayoutParams(
