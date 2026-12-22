@@ -4,6 +4,8 @@ package com.yapolo.chat;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -21,6 +23,7 @@ import android.provider.ContactsContract;
 import android.telephony.SmsManager;
 import android.view.Gravity;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 
 import java.text.SimpleDateFormat;
@@ -39,6 +42,7 @@ public class SmsActivity extends Activity {
     private LinearLayout toolbar;
     private ScrollView scrollView;
     private TextView subtitle;
+    private EditText messageInput;
 
     private static final int SMS_PERMISSION_CODE = 100;
 
@@ -48,8 +52,18 @@ public class SmsActivity extends Activity {
     private SharedPreferences preferences;
 
     private static final String PREFS = "YAPOLO_SMS_SETTINGS";
+
     private static final String KEY_DELIVERY = "delivery_report";
     private static final String KEY_SENT_REPORT = "sent_report";
+
+    private static final String KEY_SENT_COLOR = "sent_bubble_color";
+    private static final String KEY_RECEIVED_COLOR = "received_bubble_color";
+    private static final String KEY_TEXT_SIZE = "message_text_size";
+    private static final String KEY_CHAT_BG = "chat_background_";
+
+    private static final int DEFAULT_SENT_COLOR = 0xFFD8F1DF;
+    private static final int DEFAULT_RECEIVED_COLOR = 0xFFECECEC;
+    private static final int DEFAULT_CHAT_BG = Color.WHITE;
 
     private final Set<Long> selectedMessages = new HashSet<>();
 
@@ -368,6 +382,9 @@ public class SmsActivity extends Activity {
 
         subtitle.setText("CONVERSATIONS");
         composerLayout.setVisibility(View.GONE);
+        messageInput = null;
+
+        messagesLayout.setBackgroundColor(Color.WHITE);
         messagesLayout.removeAllViews();
 
         updateToolbar();
@@ -504,6 +521,13 @@ public class SmsActivity extends Activity {
         messagesLayout.addView(card);
     }
 
+    private int getConversationBackground(String number) {
+
+        String key = KEY_CHAT_BG + normalizeNumber(number);
+
+        return preferences.getInt(key, DEFAULT_CHAT_BG);
+    }
+
     private void showConversation(String number) {
 
         conversationOpen = true;
@@ -514,6 +538,10 @@ public class SmsActivity extends Activity {
         String name = getContactName(number);
 
         subtitle.setText(name);
+
+        messagesLayout.setBackgroundColor(
+                getConversationBackground(number));
+
         messagesLayout.removeAllViews();
 
         composerLayout.setVisibility(View.VISIBLE);
@@ -586,16 +614,16 @@ public class SmsActivity extends Activity {
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
 
-        EditText input = new EditText(this);
-        input.setHint("Écrire votre message...");
-        input.setTextSize(15);
-        input.setMinLines(1);
-        input.setMaxLines(4);
-        input.setPadding(12, 8, 12, 8);
-        input.setBackground(
+        messageInput = new EditText(this);
+        messageInput.setHint("Écrire votre message...");
+        messageInput.setTextSize(15);
+        messageInput.setMinLines(1);
+        messageInput.setMaxLines(4);
+        messageInput.setPadding(12, 8, 12, 8);
+        messageInput.setBackground(
                 roundedBackground(0xFFF0F2F0, 30));
 
-        line.addView(input,
+        line.addView(messageInput,
                 new LinearLayout.LayoutParams(0, -2, 1));
 
         Button send = new Button(this);
@@ -609,11 +637,11 @@ public class SmsActivity extends Activity {
         send.setOnClickListener(v -> {
 
             String message =
-                    input.getText().toString().trim();
+                    messageInput.getText().toString().trim();
 
             if (!message.isEmpty()) {
                 sendSms(number, message);
-                input.setText("");
+                messageInput.setText("");
             }
         });
 
@@ -633,9 +661,16 @@ public class SmsActivity extends Activity {
 
         row.setGravity(sent ? Gravity.RIGHT : Gravity.LEFT);
 
+        int textSize = preferences.getInt(KEY_TEXT_SIZE, 16);
+
+        int bubbleColor = preferences.getInt(
+                sent ? KEY_SENT_COLOR : KEY_RECEIVED_COLOR,
+                sent ? DEFAULT_SENT_COLOR : DEFAULT_RECEIVED_COLOR
+        );
+
         TextView bubble = makeText(
                 body == null ? "" : body,
-                16, 0xFF171717, false);
+                textSize, 0xFF171717, false);
 
         bubble.setPadding(15, 11, 15, 11);
 
@@ -644,9 +679,7 @@ public class SmsActivity extends Activity {
                         * 0.75));
 
         bubble.setBackground(
-                roundedBackground(
-                        sent ? 0xFFD8F1DF : 0xFFECECEC,
-                        22));
+                roundedBackground(bubbleColor, 22));
 
         TextView info = makeText(
                 formatShortDate(date),
@@ -654,7 +687,10 @@ public class SmsActivity extends Activity {
 
         String statusText = "";
 
-        if (sent) {
+        boolean showSentReport =
+                preferences.getBoolean(KEY_SENT_REPORT, true);
+
+        if (sent && showSentReport) {
             if (status == Telephony.Sms.STATUS_FAILED) {
                 statusText = " • Échec";
             } else if (status == Telephony.Sms.STATUS_COMPLETE) {
@@ -674,12 +710,7 @@ public class SmsActivity extends Activity {
         }
 
         bubble.setOnLongClickListener(v -> {
-
-            if (!selectionMode) {
-                selectionMode = true;
-            }
-
-            toggleSelection(id);
+            showMessageOptions(id, body, sent);
             return true;
         });
 
@@ -700,6 +731,130 @@ public class SmsActivity extends Activity {
         row.setLayoutParams(params);
 
         messagesLayout.addView(row);
+    }
+
+    private void showMessageOptions(
+            long id, String body, boolean sent) {
+
+        String[] options = {
+                "Copier",
+                "Répondre",
+                "Modifier",
+                "Sélectionner",
+                "Supprimer"
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle("Options du message")
+                .setItems(options, (dialog, which) -> {
+
+                    if (which == 0) {
+                        copyMessage(body);
+
+                    } else if (which == 1) {
+                        replyToMessage();
+
+                    } else if (which == 2) {
+
+                        if (sent) {
+                            editMessage(body);
+                        } else {
+                            replyWithMessage(body);
+                        }
+
+                    } else if (which == 3) {
+                        selectionMode = true;
+                        toggleSelection(id);
+
+                    } else if (which == 4) {
+                        selectedMessages.clear();
+                        selectedMessages.add(id);
+                        selectionMode = true;
+                        confirmDelete();
+                    }
+                })
+                .show();
+    }
+
+    private void copyMessage(String body) {
+
+        if (body == null) body = "";
+
+        ClipboardManager clipboard =
+                (ClipboardManager) getSystemService(
+                        Context.CLIPBOARD_SERVICE);
+
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(
+                    ClipData.newPlainText("SMS", body));
+
+            Toast.makeText(this,
+                    "Message copié.",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void replyToMessage() {
+
+        if (messageInput == null) return;
+
+        messageInput.requestFocus();
+
+        InputMethodManager keyboard =
+                (InputMethodManager) getSystemService(
+                        Context.INPUT_METHOD_SERVICE);
+
+        if (keyboard != null) {
+            keyboard.showSoftInput(
+                    messageInput,
+                    InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void replyWithMessage(String body) {
+
+        if (messageInput == null) return;
+
+        messageInput.setText("");
+
+        messageInput.requestFocus();
+
+        Toast.makeText(this,
+                "Andika inyishu yawe hano.",
+                Toast.LENGTH_SHORT).show();
+
+        InputMethodManager keyboard =
+                (InputMethodManager) getSystemService(
+                        Context.INPUT_METHOD_SERVICE);
+
+        if (keyboard != null) {
+            keyboard.showSoftInput(
+                    messageInput,
+                    InputMethodManager.SHOW_IMPLICIT);
+        }
+    }
+
+    private void editMessage(String body) {
+
+        if (messageInput == null) return;
+
+        messageInput.setText(body == null ? "" : body);
+        messageInput.setSelection(messageInput.length());
+        messageInput.requestFocus();
+
+        Toast.makeText(this,
+                "Hindura ubutumwa, hanyuma uburungike bushasha.",
+                Toast.LENGTH_LONG).show();
+
+        InputMethodManager keyboard =
+                (InputMethodManager) getSystemService(
+                        Context.INPUT_METHOD_SERVICE);
+
+        if (keyboard != null) {
+            keyboard.showSoftInput(
+                    messageInput,
+                    InputMethodManager.SHOW_IMPLICIT);
+        }
     }
 
     private void toggleSelection(long id) {
@@ -726,6 +881,9 @@ public class SmsActivity extends Activity {
         String number = currentNumber;
 
         messagesLayout.removeAllViews();
+
+        messagesLayout.setBackgroundColor(
+                getConversationBackground(number));
 
         Cursor cursor = null;
 
@@ -1041,7 +1199,7 @@ public class SmsActivity extends Activity {
         layout.setPadding(20, 15, 20, 10);
 
         CheckBox sentReport = new CheckBox(this);
-        sentReport.setText("Rapport d'envoi");
+        sentReport.setText("Afficher le rapport d'envoi");
         sentReport.setChecked(
                 preferences.getBoolean(KEY_SENT_REPORT, true));
 
@@ -1050,8 +1208,15 @@ public class SmsActivity extends Activity {
         deliveryReport.setChecked(
                 preferences.getBoolean(KEY_DELIVERY, true));
 
+        Button appearance = new Button(this);
+        appearance.setText("PERSONNALISER L'APPARENCE");
+        appearance.setOnClickListener(v -> {
+            showAppearanceSettings();
+        });
+
         layout.addView(sentReport);
         layout.addView(deliveryReport);
+        layout.addView(appearance);
 
         new AlertDialog.Builder(this)
                 .setTitle("PARAMÈTRES SMS")
@@ -1065,12 +1230,206 @@ public class SmsActivity extends Activity {
                                     deliveryReport.isChecked())
                             .apply();
 
+                    if (conversationOpen && currentNumber != null) {
+                        showConversation(currentNumber);
+                    }
+
                     Toast.makeText(this,
                             "Paramètres enregistrés.",
                             Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton("ANNULER", null)
                 .show();
+    }
+
+    private void showAppearanceSettings() {
+
+        String[] options = {
+                "Changer le fond de cette conversation",
+                "Couleur des messages envoyés",
+                "Couleur des messages reçus",
+                "Taille du texte",
+                "Réinitialiser les couleurs"
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle("APPARENCE DES MESSAGES")
+                .setItems(options, (dialog, which) -> {
+
+                    if (which == 0) {
+                        showConversationBackgrounds();
+
+                    } else if (which == 1) {
+                        showBubbleColorPicker(true);
+
+                    } else if (which == 2) {
+                        showBubbleColorPicker(false);
+
+                    } else if (which == 3) {
+                        showTextSizePicker();
+
+                    } else if (which == 4) {
+                        resetAppearance();
+                    }
+                })
+                .show();
+    }
+
+    private void showConversationBackgrounds() {
+
+        if (!conversationOpen || currentNumber == null) {
+            Toast.makeText(this,
+                    "Ouvrez d'abord une conversation.",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String[] names = {
+                "Blanc",
+                "Vert clair",
+                "Bleu clair",
+                "Crème",
+                "Gris clair",
+                "Noir doux"
+        };
+
+        int[] colors = {
+                Color.WHITE,
+                0xFFE8F5E9,
+                0xFFE3F2FD,
+                0xFFFFF8E1,
+                0xFFECEFF1,
+                0xFF263238
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle("Fond de conversation")
+                .setItems(names, (dialog, which) -> {
+
+                    String key = KEY_CHAT_BG +
+                            normalizeNumber(currentNumber);
+
+                    preferences.edit()
+                            .putInt(key, colors[which])
+                            .apply();
+
+                    messagesLayout.setBackgroundColor(colors[which]);
+
+                    Toast.makeText(this,
+                            "Fond de conversation modifié.",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .setNeutralButton("Réinitialiser", (dialog, which) -> {
+
+                    String key = KEY_CHAT_BG +
+                            normalizeNumber(currentNumber);
+
+                    preferences.edit()
+                            .remove(key)
+                            .apply();
+
+                    messagesLayout.setBackgroundColor(DEFAULT_CHAT_BG);
+                })
+                .show();
+    }
+
+    private void showBubbleColorPicker(boolean sent) {
+
+        String[] names = {
+                "Vert",
+                "Bleu",
+                "Blanc",
+                "Jaune clair",
+                "Rose clair",
+                "Gris"
+        };
+
+        int[] colors = {
+                0xFFD8F1DF,
+                0xFFDCEBFA,
+                0xFFFFFFFF,
+                0xFFFFF3CD,
+                0xFFFCE4EC,
+                0xFFECECEC
+        };
+
+        new AlertDialog.Builder(this)
+                .setTitle(sent
+                        ? "Couleur des messages envoyés"
+                        : "Couleur des messages reçus")
+                .setItems(names, (dialog, which) -> {
+
+                    String key = sent
+                            ? KEY_SENT_COLOR
+                            : KEY_RECEIVED_COLOR;
+
+                    preferences.edit()
+                            .putInt(key, colors[which])
+                            .apply();
+
+                    if (conversationOpen && currentNumber != null) {
+                        showConversation(currentNumber);
+                    }
+
+                    Toast.makeText(this,
+                            "Couleur modifiée.",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void showTextSizePicker() {
+
+        String[] sizes = {
+                "Petit",
+                "Normal",
+                "Grand",
+                "Très grand"
+        };
+
+        int[] values = {14, 16, 18, 20};
+
+        new AlertDialog.Builder(this)
+                .setTitle("Taille du texte")
+                .setItems(sizes, (dialog, which) -> {
+
+                    preferences.edit()
+                            .putInt(KEY_TEXT_SIZE, values[which])
+                            .apply();
+
+                    if (conversationOpen && currentNumber != null) {
+                        showConversation(currentNumber);
+                    }
+
+                    Toast.makeText(this,
+                            "Taille du texte modifiée.",
+                            Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    private void resetAppearance() {
+
+        SharedPreferences.Editor editor = preferences.edit();
+
+        editor.remove(KEY_SENT_COLOR);
+        editor.remove(KEY_RECEIVED_COLOR);
+        editor.remove(KEY_TEXT_SIZE);
+
+        if (currentNumber != null) {
+            editor.remove(
+                    KEY_CHAT_BG + normalizeNumber(currentNumber));
+        }
+
+        editor.apply();
+
+        if (conversationOpen && currentNumber != null) {
+            showConversation(currentNumber);
+        }
+
+        Toast.makeText(this,
+                "Apparence réinitialisée.",
+                Toast.LENGTH_SHORT).show();
     }
 
     private String formatShortDate(long date) {
