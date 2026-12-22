@@ -90,7 +90,7 @@ public class SmsActivity extends Activity {
         }
     }
 
-    // BULLES AVEC QUEUE (TAIL)
+    // BULLES AVEC QUEUE
 
     private static class BubbleDrawable extends Drawable {
 
@@ -733,7 +733,7 @@ public class SmsActivity extends Activity {
         composerLayout.addView(line);
     }
 
-    // AFFICHAGE DES BULLES SMS AVEC TAIL
+    // BULLES SMS : LARGEUR ADAPTEE AU TEXTE
 
     private void addChatBubble(
             long id, String body, long date, int type, int status
@@ -742,6 +742,7 @@ public class SmsActivity extends Activity {
         row.setOrientation(LinearLayout.VERTICAL);
 
         boolean sent = type == Telephony.Sms.MESSAGE_TYPE_SENT;
+
         row.setGravity(sent ? Gravity.RIGHT : Gravity.LEFT);
 
         int textSize = preferences.getInt(KEY_TEXT_SIZE, 16);
@@ -762,13 +763,39 @@ public class SmsActivity extends Activity {
                 false
         );
 
-        bubble.setPadding(18, 11, 18, 18);
+        // WRAP_CONTENT : la bulle suit la longueur du message.
+        LinearLayout.LayoutParams bubbleParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
 
-        bubble.setMaxWidth((int) (
-                getResources().getDisplayMetrics().widthPixels * 0.75
-        ));
+        bubble.setLayoutParams(bubbleParams);
 
-        bubble.setBackground(new BubbleDrawable(bubbleColor, sent));
+        int screenWidth =
+                getResources().getDisplayMetrics().widthPixels;
+
+        float density =
+                getResources().getDisplayMetrics().density;
+
+        int maxWidth = (int) (screenWidth * 0.75f);
+
+        bubble.setMaxWidth(maxWidth);
+        bubble.setMinWidth(0);
+        bubble.setHorizontallyScrolling(false);
+        bubble.setSingleLine(false);
+
+        // Espacement interne de la bulle.
+        bubble.setPadding(
+                (int) (12 * density),
+                (int) (8 * density),
+                (int) (18 * density),
+                (int) (15 * density)
+        );
+
+        bubble.setBackground(
+                new BubbleDrawable(bubbleColor, sent)
+        );
 
         String statusText = "";
 
@@ -792,6 +819,15 @@ public class SmsActivity extends Activity {
                 false
         );
 
+        LinearLayout.LayoutParams infoParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+
+        info.setLayoutParams(infoParams);
+        info.setGravity(sent ? Gravity.RIGHT : Gravity.LEFT);
+
         if (selectedMessages.contains(id)) {
             bubble.setBackground(
                     roundedBackground(0xFFFFE082, 22)
@@ -810,11 +846,14 @@ public class SmsActivity extends Activity {
         row.addView(bubble);
         row.addView(info);
 
-        LinearLayout.LayoutParams params =
-                new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams rowParams =
+                new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
 
-        params.setMargins(0, 4, 0, 4);
-        row.setLayoutParams(params);
+        rowParams.setMargins(0, 4, 0, 4);
+        row.setLayoutParams(rowParams);
 
         messagesLayout.addView(row);
     }
@@ -1107,7 +1146,6 @@ public class SmsActivity extends Activity {
             values.put(Telephony.Sms.TYPE,
                     Telephony.Sms.MESSAGE_TYPE_SENT);
 
-            // Le SMS commence sans état "En attente".
             values.put(
                     Telephony.Sms.STATUS,
                     Telephony.Sms.STATUS_NONE
