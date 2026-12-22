@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.Telephony;
 import android.util.Log;
@@ -20,12 +19,6 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
     public static final String ACTION_DELIVERED =
             "com.yapolo.chat.SMS_DELIVERED";
-
-    private static final String PREFS =
-            "YAPOLO_SMS_SETTINGS";
-
-    private static final String KEY_DELIVERY =
-            "delivery_report";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -46,29 +39,18 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
             if (getResultCode() == Activity.RESULT_OK) {
 
-                SharedPreferences preferences =
-                        context.getSharedPreferences(
-                                PREFS,
-                                Context.MODE_PRIVATE
-                        );
-
-                boolean deliveryEnabled =
-                        preferences.getBoolean(
-                                KEY_DELIVERY,
-                                true
-                        );
-
+                // SMS envoyé avec succès : une seule coche.
+                // Ntikiriwe kuri STATUS_PENDING.
                 values.put(
                         Telephony.Sms.STATUS,
-                        deliveryEnabled
-                                ? Telephony.Sms.STATUS_PENDING
-                                : Telephony.Sms.STATUS_NONE
+                        Telephony.Sms.STATUS_NONE
                 );
 
-                Log.d(TAG, "SMS envoyé.");
+                Log.d(TAG, "SMS envoyé avec succès.");
 
             } else {
 
+                // Échec de l'envoi.
                 values.put(
                         Telephony.Sms.STATUS,
                         Telephony.Sms.STATUS_FAILED
@@ -81,12 +63,13 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
             if (getResultCode() == Activity.RESULT_OK) {
 
+                // Livraison confirmée : deux coches.
                 values.put(
                         Telephony.Sms.STATUS,
                         Telephony.Sms.STATUS_COMPLETE
                 );
 
-                Log.d(TAG, "SMS livré.");
+                Log.d(TAG, "SMS livré avec succès.");
 
             } else {
 
@@ -107,7 +90,10 @@ public class SmsStatusReceiver extends BroadcastReceiver {
                     null
             );
 
-            Log.d(TAG, "Messages mis à jour : " + updated);
+            Log.d(
+                    TAG,
+                    "Messages mis à jour : " + updated
+            );
 
         } catch (Exception e) {
 
