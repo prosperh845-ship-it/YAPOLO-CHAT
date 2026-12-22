@@ -334,7 +334,18 @@ public class SmsActivity extends Activity {
 
         messagesLayout = new LinearLayout(this);
         messagesLayout.setOrientation(LinearLayout.VERTICAL);
-        messagesLayout.setPadding(3, 5, 3, 10);
+
+        // MARGE DE 16dp A GAUCHE ET A DROITE
+        float density = getResources().getDisplayMetrics().density;
+        int sidePadding = (int) (16 * density);
+
+        messagesLayout.setPadding(
+                sidePadding,
+                (int) (5 * density),
+                sidePadding,
+                (int) (10 * density)
+        );
+
         messagesLayout.setBackgroundColor(pageColor());
 
         scrollView.addView(messagesLayout);
