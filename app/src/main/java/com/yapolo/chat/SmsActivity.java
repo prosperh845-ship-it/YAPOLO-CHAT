@@ -73,26 +73,7 @@ public class SmsActivity extends Activity {
             if (SmsStatusReceiver.ACTION_STATUS_UPDATED.equals(
                     intent.getAction())) {
 
-                if (conversationOpen && currentNumber != null) {
-
-                    String draft = "";
-
-                    if (messageInput != null) {
-                        draft = messageInput.getText().toString();
-                    }
-
-                    showConversationPreservingSelection();
-
-                    if (messageInput != null) {
-                        messageInput.setText(draft);
-                        messageInput.setSelection(
-                                messageInput.length()
-                        );
-                    }
-
-                    scrollView.post(() ->
-                            scrollView.fullScroll(View.FOCUS_DOWN));
-                }
+                refreshConversationPreservingDraft();
             }
         }
     };
@@ -305,6 +286,11 @@ public class SmsActivity extends Activity {
 
             statusReceiverRegistered = true;
         }
+
+        // Gusubira gusoma status za SMS igihe app yongeye gufungurwa.
+        if (conversationOpen && currentNumber != null) {
+            refreshConversationPreservingDraft();
+        }
     }
 
     @Override
@@ -316,6 +302,33 @@ public class SmsActivity extends Activity {
         }
 
         super.onPause();
+    }
+
+    // GUSUBIRAMWO GUSOMA SMS STATUS ATA GUTAKAZA DRAFT
+
+    private void refreshConversationPreservingDraft() {
+
+        if (!conversationOpen || currentNumber == null) {
+            return;
+        }
+
+        String draft = "";
+
+        if (messageInput != null) {
+            draft = messageInput.getText().toString();
+        }
+
+        showConversationPreservingSelection();
+
+        if (messageInput != null) {
+            messageInput.setText(draft);
+            messageInput.setSelection(messageInput.length());
+        }
+
+        if (scrollView != null) {
+            scrollView.post(() ->
+                    scrollView.fullScroll(View.FOCUS_DOWN));
+        }
     }
 
     private void requestSmsPermissions() {
@@ -905,8 +918,6 @@ public class SmsActivity extends Activity {
                 secondaryTextColor(),
                 false
         );
-
-        // IBIMENYETSO VY'UBURURU IYO LIVRAISON YEMEJWE
 
         if (sent
                 && status == Telephony.Sms.STATUS_COMPLETE
