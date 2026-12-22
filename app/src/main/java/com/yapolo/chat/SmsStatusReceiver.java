@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Telephony;
+import android.telephony.SmsMessage;
 import android.util.Log;
 
 public class SmsStatusReceiver extends BroadcastReceiver {
@@ -19,6 +20,9 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
     public static final String ACTION_DELIVERED =
             "com.yapolo.chat.SMS_DELIVERED";
+
+    public static final String ACTION_STATUS_UPDATED =
+            "com.yapolo.chat.STATUS_UPDATED";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -39,18 +43,15 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
             if (getResultCode() == Activity.RESULT_OK) {
 
-                // SMS envoyé avec succès : une seule coche.
-                // Ntikiriwe kuri STATUS_PENDING.
                 values.put(
                         Telephony.Sms.STATUS,
                         Telephony.Sms.STATUS_NONE
                 );
 
-                Log.d(TAG, "SMS envoyé avec succès.");
+                Log.d(TAG, "SMS envoyé : une coche.");
 
             } else {
 
-                // Échec de l'envoi.
                 values.put(
                         Telephony.Sms.STATUS,
                         Telephony.Sms.STATUS_FAILED
@@ -61,19 +62,56 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
         } else if (ACTION_DELIVERED.equals(action)) {
 
-            if (getResultCode() == Activity.RESULT_OK) {
+            byte[] pdu = intent.getByteArrayExtra("pdu");
 
-                // Livraison confirmée : deux coches.
-                values.put(
-                        Telephony.Sms.STATUS,
-                        Telephony.Sms.STATUS_COMPLETE
-                );
+            if (pdu == null) {
+                Log.e(TAG, "Rapport de livraison sans PDU.");
+                return;
+            }
 
-                Log.d(TAG, "SMS livré avec succès.");
+            try {
+                String format = intent.getStringExtra("format");
 
-            } else {
+                SmsMessage report;
 
-                Log.w(TAG, "Livraison non confirmée.");
+                if (format != null) {
+                    report = SmsMessage.createFromPdu(pdu, format);
+                } else {
+                    report = SmsMessage.createFromPdu(pdu);
+                }
+
+                if (report == null) {
+                    Log.e(TAG, "Rapport SMS impossible à lire.");
+                    return;
+                }
+
+                int deliveryStatus = report.getStatus();
+
+                // TP-Status de 0 à 31 :
+                // livraison confirmée par le réseau.
+                if (deliveryStatus >= 0 && deliveryStatus <= 31) {
+
+                    values.put(
+                            Telephony.Sms.STATUS,
+                            Telephony.Sms.STATUS_COMPLETE
+                    );
+
+                    Log.d(TAG, "Livraison SMS confirmée.");
+
+                } else {
+
+                    // Ne jamais afficher deux coches
+                    // si la livraison n'est pas confirmée.
+                    Log.w(
+                            TAG,
+                            "Livraison non confirmée. Statut : "
+                                    + deliveryStatus
+                    );
+                    return;
+                }
+
+            } catch (Exception e) {
+                Log.e(TAG, "Erreur de lecture du rapport.", e);
                 return;
             }
 
@@ -90,18 +128,16 @@ public class SmsStatusReceiver extends BroadcastReceiver {
                     null
             );
 
-            Log.d(
-                    TAG,
-                    "Messages mis à jour : " + updated
-            );
+            Log.d(TAG, "Messages mis à jour : " + updated);
+
+            if (updated > 0) {
+                Intent refresh = new Intent(ACTION_STATUS_UPDATED);
+                refresh.setPackage(context.getPackageName());
+                context.sendBroadcast(refresh);
+            }
 
         } catch (Exception e) {
-
-            Log.e(
-                    TAG,
-                    "Erreur de mise à jour du statut SMS.",
-                    e
-            );
+            Log.e(TAG, "Erreur de mise à jour du statut SMS.", e);
         }
     }
 }
