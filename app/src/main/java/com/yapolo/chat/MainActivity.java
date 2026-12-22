@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Build;
 import android.app.role.RoleManager;
 import android.content.Intent;
+import android.provider.Telephony;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.Canvas;
@@ -251,7 +252,7 @@ public class MainActivity extends Activity {
         info.setPadding(0, 0, 0, 22);
         layout.addView(info);
 
-        // NOUVELLE GRANDE CARTE YAPOLO SMS
+        // GRANDE CARTE YAPOLO SMS
         SmsFeatureCard smsCard = new SmsFeatureCard();
 
         LinearLayout.LayoutParams smsParams =
