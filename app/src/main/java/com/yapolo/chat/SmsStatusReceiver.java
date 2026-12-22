@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
@@ -37,39 +38,64 @@ public class SmsStatusReceiver extends BroadcastReceiver {
             return;
         }
 
-        ContentValues values = new ContentValues();
+        try {
+            if (ACTION_SENT.equals(action)) {
 
-        if (ACTION_SENT.equals(action)) {
+                if (getResultCode() == Activity.RESULT_OK) {
 
-            if (getResultCode() == Activity.RESULT_OK) {
+                    // Ne jamais remplacer STATUS_COMPLETE.
+                    int currentStatus = getCurrentStatus(
+                            context, messageUri
+                    );
 
-                values.put(
-                        Telephony.Sms.STATUS,
-                        Telephony.Sms.STATUS_NONE
-                );
+                    if (currentStatus != Telephony.Sms.STATUS_COMPLETE) {
+                        ContentValues values = new ContentValues();
+                        values.put(
+                                Telephony.Sms.STATUS,
+                                Telephony.Sms.STATUS_NONE
+                        );
 
-                Log.d(TAG, "SMS envoyé : une coche.");
+                        context.getContentResolver().update(
+                                messageUri, values, null, null
+                        );
+                    }
 
-            } else {
+                    Log.d(TAG, "SMS envoyé avec succès.");
 
-                values.put(
-                        Telephony.Sms.STATUS,
-                        Telephony.Sms.STATUS_FAILED
-                );
+                } else {
 
-                Log.e(TAG, "Échec de l'envoi SMS.");
-            }
+                    int currentStatus = getCurrentStatus(
+                            context, messageUri
+                    );
 
-        } else if (ACTION_DELIVERED.equals(action)) {
+                    if (currentStatus != Telephony.Sms.STATUS_COMPLETE) {
+                        ContentValues values = new ContentValues();
+                        values.put(
+                                Telephony.Sms.STATUS,
+                                Telephony.Sms.STATUS_FAILED
+                        );
 
-            byte[] pdu = intent.getByteArrayExtra("pdu");
+                        context.getContentResolver().update(
+                                messageUri, values, null, null
+                        );
+                    }
 
-            if (pdu == null) {
-                Log.e(TAG, "Rapport de livraison sans PDU.");
+                    Log.e(TAG, "Échec de l'envoi SMS.");
+                }
+
+                notifyActivity(context);
                 return;
             }
 
-            try {
+            if (ACTION_DELIVERED.equals(action)) {
+
+                byte[] pdu = intent.getByteArrayExtra("pdu");
+
+                if (pdu == null) {
+                    Log.e(TAG, "Rapport de livraison sans PDU.");
+                    return;
+                }
+
                 String format = intent.getStringExtra("format");
 
                 SmsMessage report;
@@ -87,57 +113,76 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
                 int deliveryStatus = report.getStatus();
 
-                // TP-Status de 0 à 31 :
-                // livraison confirmée par le réseau.
+                // 0 à 31 : livraison confirmée.
                 if (deliveryStatus >= 0 && deliveryStatus <= 31) {
 
+                    ContentValues values = new ContentValues();
                     values.put(
                             Telephony.Sms.STATUS,
                             Telephony.Sms.STATUS_COMPLETE
                     );
 
-                    Log.d(TAG, "Livraison SMS confirmée.");
+                    int updated = context.getContentResolver().update(
+                            messageUri,
+                            values,
+                            null,
+                            null
+                    );
+
+                    Log.d(TAG,
+                            "Livraison confirmée. Messages mis à jour : "
+                                    + updated);
+
+                    if (updated > 0) {
+                        notifyActivity(context);
+                    }
 
                 } else {
-
-                    // Ne jamais afficher deux coches
-                    // si la livraison n'est pas confirmée.
-                    Log.w(
-                            TAG,
+                    Log.w(TAG,
                             "Livraison non confirmée. Statut : "
-                                    + deliveryStatus
-                    );
-                    return;
+                                    + deliveryStatus);
                 }
-
-            } catch (Exception e) {
-                Log.e(TAG, "Erreur de lecture du rapport.", e);
-                return;
             }
 
-        } else {
-            return;
+        } catch (Exception e) {
+            Log.e(TAG, "Erreur de traitement du statut SMS.", e);
         }
+    }
+
+    private int getCurrentStatus(Context context, Uri uri) {
+
+        Cursor cursor = null;
 
         try {
-
-            int updated = context.getContentResolver().update(
-                    messageUri,
-                    values,
+            cursor = context.getContentResolver().query(
+                    uri,
+                    new String[]{Telephony.Sms.STATUS},
+                    null,
                     null,
                     null
             );
 
-            Log.d(TAG, "Messages mis à jour : " + updated);
-
-            if (updated > 0) {
-                Intent refresh = new Intent(ACTION_STATUS_UPDATED);
-                refresh.setPackage(context.getPackageName());
-                context.sendBroadcast(refresh);
+            if (cursor != null && cursor.moveToFirst()) {
+                if (!cursor.isNull(0)) {
+                    return cursor.getInt(0);
+                }
             }
 
         } catch (Exception e) {
-            Log.e(TAG, "Erreur de mise à jour du statut SMS.", e);
+            Log.e(TAG, "Impossible de lire le statut actuel.", e);
+
+        } finally {
+            if (cursor != null) cursor.close();
         }
+
+        return Telephony.Sms.STATUS_NONE;
+    }
+
+    private void notifyActivity(Context context) {
+
+        Intent refresh = new Intent(ACTION_STATUS_UPDATED);
+        refresh.setPackage(context.getPackageName());
+
+        context.sendBroadcast(refresh);
     }
 }
