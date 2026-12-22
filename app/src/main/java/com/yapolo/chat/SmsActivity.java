@@ -13,8 +13,14 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.Manifest;
 import android.database.Cursor;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.PixelFormat;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
@@ -81,6 +87,110 @@ public class SmsActivity extends Activity {
             this.body = body;
             this.date = date;
             this.type = type;
+        }
+    }
+
+    // BULLES AVEC QUEUE (TAIL)
+
+    private static class BubbleDrawable extends Drawable {
+
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean sent;
+
+        BubbleDrawable(int color, boolean sent) {
+            this.sent = sent;
+            paint.setColor(color);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            RectF bounds = new RectF(getBounds());
+
+            float tailWidth = 12f;
+            float radius = 22f;
+
+            RectF bubble;
+
+            if (sent) {
+                bubble = new RectF(
+                        bounds.left,
+                        bounds.top,
+                        bounds.right - tailWidth,
+                        bounds.bottom - tailWidth
+                );
+            } else {
+                bubble = new RectF(
+                        bounds.left + tailWidth,
+                        bounds.top,
+                        bounds.right,
+                        bounds.bottom - tailWidth
+                );
+            }
+
+            canvas.drawRoundRect(
+                    bubble,
+                    radius,
+                    radius,
+                    paint
+            );
+
+            Path tail = new Path();
+
+            if (sent) {
+                tail.moveTo(
+                        bounds.right - tailWidth - 20f,
+                        bounds.bottom - tailWidth
+                );
+
+                tail.lineTo(
+                        bounds.right,
+                        bounds.bottom
+                );
+
+                tail.lineTo(
+                        bounds.right - tailWidth - 30f,
+                        bounds.bottom - tailWidth
+                );
+
+            } else {
+                tail.moveTo(
+                        bounds.left + tailWidth + 20f,
+                        bounds.bottom - tailWidth
+                );
+
+                tail.lineTo(
+                        bounds.left,
+                        bounds.bottom
+                );
+
+                tail.lineTo(
+                        bounds.left + tailWidth + 30f,
+                        bounds.bottom - tailWidth
+                );
+            }
+
+            tail.close();
+            canvas.drawPath(tail, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+            invalidateSelf();
+        }
+
+        @Override
+        public void setColorFilter(
+                android.graphics.ColorFilter filter
+        ) {
+            paint.setColorFilter(filter);
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
         }
     }
 
@@ -164,7 +274,9 @@ public class SmsActivity extends Activity {
         return drawable;
     }
 
-    private TextView makeText(String value, int size, int color, boolean bold) {
+    private TextView makeText(
+            String value, int size, int color, boolean bold
+    ) {
         TextView text = new TextView(this);
         text.setText(value);
         text.setTextSize(size);
@@ -325,12 +437,15 @@ public class SmsActivity extends Activity {
 
             cursor = getContentResolver().query(
                     uri,
-                    new String[]{ContactsContract.PhoneLookup.DISPLAY_NAME},
+                    new String[]{
+                            ContactsContract.PhoneLookup.DISPLAY_NAME
+                    },
                     null, null, null
             );
 
             if (cursor != null && cursor.moveToFirst()) {
                 String name = cursor.getString(0);
+
                 if (name != null && !name.trim().isEmpty()) {
                     return name;
                 }
@@ -618,6 +733,8 @@ public class SmsActivity extends Activity {
         composerLayout.addView(line);
     }
 
+    // AFFICHAGE DES BULLES SMS AVEC TAIL
+
     private void addChatBubble(
             long id, String body, long date, int type, int status
     ) {
@@ -645,11 +762,13 @@ public class SmsActivity extends Activity {
                 false
         );
 
-        bubble.setPadding(15, 11, 15, 11);
+        bubble.setPadding(18, 11, 18, 18);
+
         bubble.setMaxWidth((int) (
                 getResources().getDisplayMetrics().widthPixels * 0.75
         ));
-        bubble.setBackground(roundedBackground(bubbleColor, 22));
+
+        bubble.setBackground(new BubbleDrawable(bubbleColor, sent));
 
         String statusText = "";
 
@@ -661,8 +780,6 @@ public class SmsActivity extends Activity {
                 statusText = " • Échec";
             } else if (status == Telephony.Sms.STATUS_COMPLETE) {
                 statusText = " • ✓✓";
-            } else if (status == Telephony.Sms.STATUS_PENDING) {
-                statusText = " • En attente";
             } else {
                 statusText = " • ✓";
             }
@@ -670,7 +787,9 @@ public class SmsActivity extends Activity {
 
         TextView info = makeText(
                 formatShortDate(date) + statusText,
-                11, secondaryTextColor(), false
+                11,
+                secondaryTextColor(),
+                false
         );
 
         if (selectedMessages.contains(id)) {
@@ -693,6 +812,7 @@ public class SmsActivity extends Activity {
 
         LinearLayout.LayoutParams params =
                 new LinearLayout.LayoutParams(-1, -2);
+
         params.setMargins(0, 4, 0, 4);
         row.setLayoutParams(params);
 
@@ -986,10 +1106,12 @@ public class SmsActivity extends Activity {
             values.put(Telephony.Sms.READ, 1);
             values.put(Telephony.Sms.TYPE,
                     Telephony.Sms.MESSAGE_TYPE_SENT);
-            values.put(Telephony.Sms.STATUS,
-                    deliveryEnabled
-                            ? Telephony.Sms.STATUS_PENDING
-                            : Telephony.Sms.STATUS_NONE);
+
+            // Le SMS commence sans état "En attente".
+            values.put(
+                    Telephony.Sms.STATUS,
+                    Telephony.Sms.STATUS_NONE
+            );
 
             sentUri = getContentResolver().insert(
                     Telephony.Sms.Sent.CONTENT_URI,
