@@ -1,24 +1,24 @@
 
 package com.yapolo.chat;
 
+import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.Telephony;
-import android.app.Activity;
-import android.content.SharedPreferences;
 import android.util.Log;
 
 public class SmsStatusReceiver extends BroadcastReceiver {
 
     private static final String TAG = "YAPOLO_SMS";
 
-    private static final String ACTION_SENT =
+    public static final String ACTION_SENT =
             "com.yapolo.chat.SMS_SENT";
 
-    private static final String ACTION_DELIVERED =
+    public static final String ACTION_DELIVERED =
             "com.yapolo.chat.SMS_DELIVERED";
 
     private static final String PREFS =
@@ -32,6 +32,7 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
         if (intent == null) return;
 
+        String action = intent.getAction();
         Uri messageUri = intent.getData();
 
         if (messageUri == null) {
@@ -41,17 +42,21 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
         ContentValues values = new ContentValues();
 
-        if (ACTION_SENT.equals(intent.getAction())) {
+        if (ACTION_SENT.equals(action)) {
 
             if (getResultCode() == Activity.RESULT_OK) {
 
                 SharedPreferences preferences =
                         context.getSharedPreferences(
-                                PREFS, Context.MODE_PRIVATE);
+                                PREFS,
+                                Context.MODE_PRIVATE
+                        );
 
                 boolean deliveryEnabled =
                         preferences.getBoolean(
-                                KEY_DELIVERY, true);
+                                KEY_DELIVERY,
+                                true
+                        );
 
                 values.put(
                         Telephony.Sms.STATUS,
@@ -72,7 +77,7 @@ public class SmsStatusReceiver extends BroadcastReceiver {
                 Log.e(TAG, "Échec de l'envoi SMS.");
             }
 
-        } else if (ACTION_DELIVERED.equals(intent.getAction())) {
+        } else if (ACTION_DELIVERED.equals(action)) {
 
             if (getResultCode() == Activity.RESULT_OK) {
 
@@ -81,10 +86,11 @@ public class SmsStatusReceiver extends BroadcastReceiver {
                         Telephony.Sms.STATUS_COMPLETE
                 );
 
-                Log.d(TAG, "Rapport de livraison reçu.");
+                Log.d(TAG, "SMS livré.");
 
             } else {
-                Log.w(TAG, "Rapport de livraison non confirmé.");
+
+                Log.w(TAG, "Livraison non confirmée.");
                 return;
             }
 
@@ -93,6 +99,7 @@ public class SmsStatusReceiver extends BroadcastReceiver {
         }
 
         try {
+
             int updated = context.getContentResolver().update(
                     messageUri,
                     values,
@@ -103,7 +110,12 @@ public class SmsStatusReceiver extends BroadcastReceiver {
             Log.d(TAG, "Messages mis à jour : " + updated);
 
         } catch (Exception e) {
-            Log.e(TAG, "Erreur de mise à jour du statut SMS.", e);
+
+            Log.e(
+                    TAG,
+                    "Erreur de mise à jour du statut SMS.",
+                    e
+            );
         }
     }
 }
