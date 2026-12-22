@@ -1,5 +1,4 @@
 
-
 package com.yapolo.chat;
 
 import android.app.Notification;
@@ -10,8 +9,10 @@ import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
 import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import android.util.Log;
@@ -21,14 +22,20 @@ import androidx.core.app.NotificationCompat;
 public class SmsReceiver extends BroadcastReceiver {
 
     private static final String TAG = "YAPOLO_SMS";
-    private static final String CHANNEL_ID = "yapolo_sms_messages";
+
+    private static final String PREFS =
+            "YAPOLO_SMS_SETTINGS";
+
+    private static final String KEY_SOUND =
+            "notification_sound";
+
+    private static final String KEY_VIBRATION =
+            "notification_vibration";
 
     @Override
     public void onReceive(Context context, Intent intent) {
 
-        if (intent == null) {
-            return;
-        }
+        if (intent == null) return;
 
         if (!Telephony.Sms.Intents.SMS_DELIVER_ACTION
                 .equals(intent.getAction())) {
@@ -51,9 +58,7 @@ public class SmsReceiver extends BroadcastReceiver {
 
             for (SmsMessage sms : messages) {
 
-                if (sms == null) {
-                    continue;
-                }
+                if (sms == null) continue;
 
                 if (address == null) {
                     address = sms.getOriginatingAddress();
@@ -91,13 +96,14 @@ public class SmsReceiver extends BroadcastReceiver {
                     values
             );
 
-            if (result != null) {
-                Log.d(TAG, "SMS enregistré avec succès.");
-            } else {
+            if (result == null) {
                 Log.e(TAG, "Échec de l'enregistrement SMS.");
+                return;
             }
 
-            // ENVOYER UNE NOTIFICATION
+            Log.d(TAG, "SMS enregistré avec succès.");
+
+            // NOTIFICATION APRÈS ENREGISTREMENT RÉUSSI
 
             showSmsNotification(
                     context,
@@ -107,11 +113,11 @@ public class SmsReceiver extends BroadcastReceiver {
 
         } catch (SecurityException e) {
 
-            Log.e(TAG, "Permission SMS ou notification insuffisante.", e);
+            Log.e(TAG, "Permission SMS insuffisante.", e);
 
         } catch (Exception e) {
 
-            Log.e(TAG, "Erreur pendant la réception SMS.", e);
+            Log.e(TAG, "Erreur réception SMS.", e);
         }
     }
 
@@ -123,22 +129,36 @@ public class SmsReceiver extends BroadcastReceiver {
 
         try {
 
+            android.content.SharedPreferences preferences =
+                    context.getSharedPreferences(
+                            PREFS,
+                            Context.MODE_PRIVATE
+                    );
+
+            boolean soundEnabled =
+                    preferences.getBoolean(KEY_SOUND, true);
+
+            boolean vibrationEnabled =
+                    preferences.getBoolean(KEY_VIBRATION, true);
+
             NotificationManager manager =
                     (NotificationManager) context.getSystemService(
                             Context.NOTIFICATION_SERVICE
                     );
 
-            if (manager == null) {
-                return;
-            }
+            if (manager == null) return;
 
-            // CREER LE CANAL DE NOTIFICATION
+            // CANAL DE NOTIFICATION
+
+            String channelId =
+                    "yapolo_sms_sound_" + soundEnabled
+                    + "_vibration_" + vibrationEnabled;
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
 
                 NotificationChannel channel =
                         new NotificationChannel(
-                                CHANNEL_ID,
+                                channelId,
                                 "Messages YAPOLO CHAT",
                                 NotificationManager.IMPORTANCE_HIGH
                         );
@@ -147,7 +167,35 @@ public class SmsReceiver extends BroadcastReceiver {
                         "Notifications des SMS reçus"
                 );
 
-                channel.enableVibration(true);
+                channel.enableVibration(vibrationEnabled);
+
+                if (vibrationEnabled) {
+                    channel.setVibrationPattern(
+                            new long[]{0, 250, 150, 250}
+                    );
+                }
+
+                if (soundEnabled) {
+
+                    AudioAttributes audioAttributes =
+                            new AudioAttributes.Builder()
+                                    .setUsage(
+                                            AudioAttributes.USAGE_NOTIFICATION
+                                    )
+                                    .setContentType(
+                                            AudioAttributes.CONTENT_TYPE_SONIFICATION
+                                    )
+                                    .build();
+
+                    channel.setSound(
+                            Settings.System.DEFAULT_NOTIFICATION_URI,
+                            audioAttributes
+                    );
+
+                } else {
+                    channel.setSound(null, null);
+                }
+
                 channel.setLockscreenVisibility(
                         Notification.VISIBILITY_PRIVATE
                 );
@@ -155,7 +203,7 @@ public class SmsReceiver extends BroadcastReceiver {
                 manager.createNotificationChannel(channel);
             }
 
-            // OUVRIR YAPOLO CHAT EN APPUYANT SUR LA NOTIFICATION
+            // OUVRIR SMS ACTIVITY
 
             Intent openIntent =
                     new Intent(context, SmsActivity.class);
@@ -168,34 +216,71 @@ public class SmsReceiver extends BroadcastReceiver {
             PendingIntent pendingIntent =
                     PendingIntent.getActivity(
                             context,
-                            (int) System.currentTimeMillis(),
+                            1001,
                             openIntent,
                             PendingIntent.FLAG_UPDATE_CURRENT
                                     | PendingIntent.FLAG_IMMUTABLE
                     );
 
-            // CONSTRUIRE LA NOTIFICATION
+            // CONSTRUIRE NOTIFICATION
 
             NotificationCompat.Builder builder =
                     new NotificationCompat.Builder(
                             context,
-                            CHANNEL_ID
-                    )
-                    .setSmallIcon(android.R.drawable.sym_action_email)
-                    .setContentTitle("Nouveau SMS : " + address)
-                    .setContentText(message)
-                    .setStyle(
-                            new NotificationCompat.BigTextStyle()
-                                    .bigText(message)
-                    )
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                    .setAutoCancel(true)
-                    .setDefaults(NotificationCompat.DEFAULT_ALL)
-                    .setContentIntent(pendingIntent);
+                            channelId
+                    );
+
+            builder.setSmallIcon(
+                    android.R.drawable.sym_action_email
+            );
+
+            builder.setContentTitle(
+                    "Nouveau SMS : " + address
+            );
+
+            builder.setContentText(message);
+
+            builder.setStyle(
+                    new NotificationCompat.BigTextStyle()
+                            .bigText(message)
+            );
+
+            builder.setPriority(
+                    NotificationCompat.PRIORITY_HIGH
+            );
+
+            builder.setCategory(
+                    NotificationCompat.CATEGORY_MESSAGE
+            );
+
+            builder.setAutoCancel(true);
+            builder.setContentIntent(pendingIntent);
+
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+
+                if (soundEnabled) {
+                    builder.setSound(
+                            Settings.System.DEFAULT_NOTIFICATION_URI
+                    );
+                } else {
+                    builder.setSound(null);
+                }
+
+                if (vibrationEnabled) {
+                    builder.setVibrate(
+                            new long[]{0, 250, 150, 250}
+                    );
+                } else {
+                    builder.setVibrate(new long[]{0});
+                }
+
+            }
+
+            int notificationId =
+                    (int) (System.currentTimeMillis() & 0x7fffffff);
 
             manager.notify(
-                    (int) (System.currentTimeMillis() & 0x7fffffff),
+                    notificationId,
                     builder.build()
             );
 
@@ -203,7 +288,7 @@ public class SmsReceiver extends BroadcastReceiver {
 
         } catch (SecurityException e) {
 
-            Log.e(TAG, "Permission de notification refusée.", e);
+            Log.e(TAG, "Permission notification insuffisante.", e);
 
         } catch (Exception e) {
 
