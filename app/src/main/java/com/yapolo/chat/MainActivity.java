@@ -7,12 +7,13 @@ import android.os.Bundle;
 import android.os.Build;
 import android.app.role.RoleManager;
 import android.content.Intent;
-import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
-import android.telecom.TelecomManager;
-import android.provider.Telephony;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.*;
@@ -43,7 +44,6 @@ public class MainActivity extends Activity {
     private static final int WHITE = Color.WHITE;
 
     private static final int REQUEST_SMS_ROLE = 501;
-    private static final int REQUEST_DIALER_ROLE = 502;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -182,9 +182,12 @@ public class MainActivity extends Activity {
         layout.addView(status);
     }
 
-    // PAGE PRINCIPALE YAPOLO SIM
+    // =====================================
+    // YAPOLO SIM - PAGE PRINCIPALE
+    // =====================================
 
     private void showSimHome() {
+
         setupLayout();
 
         LinearLayout top = new LinearLayout(this);
@@ -206,9 +209,10 @@ public class MainActivity extends Activity {
         brand.addView(title);
         brand.addView(title2);
 
-        top.addView(brand, new LinearLayout.LayoutParams(
-                0, -2, 1));
+        top.addView(brand,
+                new LinearLayout.LayoutParams(0, -2, 1));
 
+        // BUTTON YAPOLO NET
         Button net = new Button(this);
         net.setText("🌐 YAPOLO NET  ›");
         net.setTextSize(14);
@@ -219,8 +223,10 @@ public class MainActivity extends Activity {
         net.setMinHeight(55);
         net.setBackground(shape(BLUE, 35));
 
-        top.addView(net, new LinearLayout.LayoutParams(-2, 58));
+        top.addView(net,
+                new LinearLayout.LayoutParams(-2, 58));
 
+        // HEADER GREEN
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(20, 22, 20, 25);
@@ -238,92 +244,218 @@ public class MainActivity extends Activity {
         hp.setMargins(0, 0, 0, 30);
         layout.addView(header, hp);
 
+        // CHOISISSEZ UNE FONCTION
         TextView info = text(
                 "Choisissez une fonction.",
                 17, BLACK);
         info.setPadding(0, 0, 0, 22);
         layout.addView(info);
 
-        LinearLayout cards = new LinearLayout(this);
-        cards.setOrientation(LinearLayout.HORIZONTAL);
-        cards.setGravity(Gravity.CENTER);
+        // NOUVELLE GRANDE CARTE YAPOLO SMS
+        SmsFeatureCard smsCard = new SmsFeatureCard();
 
-        LinearLayout sms = featureCard(
-                "SMS", "Messages par carte SIM",
-                "💬", GREEN);
+        LinearLayout.LayoutParams smsParams =
+                new LinearLayout.LayoutParams(-1, 205);
 
-        LinearLayout call = featureCard(
-                "APPEL", "Appels avec votre carte SIM",
-                "☎", BLUE);
+        smsParams.setMargins(0, 0, 0, 0);
 
-        cards.addView(sms, new LinearLayout.LayoutParams(
-                0, 245, 1));
+        layout.addView(smsCard, smsParams);
 
-        View space = new View(this);
-        cards.addView(space,
-                new LinearLayout.LayoutParams(12, 1));
-
-        cards.addView(call, new LinearLayout.LayoutParams(
-                0, 245, 1));
-
-        layout.addView(cards);
-
+        // FOOTER
         TextView footer = text(
                 "Yapolo Chat\nLa communauté de tous",
                 17, GREEN);
+
         footer.setTypeface(null, Typeface.BOLD);
-        footer.setPadding(0, 65, 0, 20);
+        footer.setPadding(0, 55, 0, 20);
         layout.addView(footer);
 
         net.setOnClickListener(v -> openNet());
-        sms.setOnClickListener(v -> openSmsSection());
-        call.setOnClickListener(v -> openCallSection());
+
+        smsCard.setOnClickListener(v -> openSmsSection());
     }
 
-    private LinearLayout featureCard(
-            String name, String description,
-            String symbol, int color) {
+    // =====================================
+    // DESIGN DIAGONAL YAPOLO SMS
+    // =====================================
 
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.CENTER);
-        card.setPadding(8, 15, 8, 15);
-        card.setBackground(borderShape(WHITE, color, 25));
-        card.setClickable(true);
-        card.setFocusable(true);
+    private class SmsFeatureCard extends View {
 
-        TextView icon = text(symbol, 43, color);
-        icon.setPadding(0, 10, 0, 15);
-        card.addView(icon);
+        private Paint paint;
+        private Path path;
 
-        TextView heading = text(name, 22, color);
-        heading.setTypeface(null, Typeface.BOLD);
-        card.addView(heading);
+        public SmsFeatureCard() {
+            super(MainActivity.this);
 
-        TextView detail = text(description, 13, BLACK);
-        detail.setPadding(3, 12, 3, 12);
-        card.addView(detail);
+            paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            path = new Path();
 
-        TextView arrow = text("›", 35, WHITE);
-        arrow.setBackground(shape(color, 30));
+            setClickable(true);
+            setFocusable(true);
+        }
 
-        LinearLayout.LayoutParams ap =
-                new LinearLayout.LayoutParams(55, 45);
-        ap.gravity = Gravity.CENTER;
-        ap.setMargins(0, 10, 0, 0);
-        card.addView(arrow, ap);
+        private void drawText(
+                Canvas canvas,
+                String value,
+                float x,
+                float y,
+                float size,
+                int color,
+                boolean bold,
+                Paint.Align align) {
 
-        return card;
+            paint.reset();
+            paint.setAntiAlias(true);
+            paint.setColor(color);
+            paint.setTextSize(size);
+            paint.setTextAlign(align);
+
+            paint.setTypeface(Typeface.create(
+                    "sans-serif",
+                    bold ? Typeface.BOLD : Typeface.NORMAL));
+
+            canvas.drawText(value, x, y, paint);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+
+            float sx = getWidth() / 800f;
+            float sy = getHeight() / 300f;
+
+            canvas.save();
+            canvas.scale(sx, sy);
+
+            // CARTE BLANCHE
+            paint.setAntiAlias(true);
+            paint.setColor(WHITE);
+            paint.setStyle(Paint.Style.FILL);
+
+            RectF card = new RectF(5, 5, 795, 295);
+            canvas.drawRoundRect(card, 38, 38, paint);
+
+            // LIMITES ARRONDIES
+            Path clip = new Path();
+            clip.addRoundRect(
+                    card, 38, 38, Path.Direction.CW);
+
+            canvas.save();
+            canvas.clipPath(clip);
+
+            // PARTIE VERTE GAUCHE
+            paint.setColor(GREEN);
+            paint.setStyle(Paint.Style.FILL);
+
+            path.reset();
+            path.moveTo(0, 0);
+            path.lineTo(350, 0);
+            path.lineTo(0, 300);
+            path.close();
+
+            canvas.drawPath(path, paint);
+
+            // DIAGONALE VERTE INFERIEURE
+            path.reset();
+            path.moveTo(570, 300);
+            path.lineTo(800, 205);
+            path.lineTo(800, 300);
+            path.close();
+
+            paint.setColor(GREEN);
+            canvas.drawPath(path, paint);
+
+            // BANDE JAUNE
+            path.reset();
+            path.moveTo(620, 300);
+            path.lineTo(800, 235);
+            path.lineTo(800, 260);
+            path.lineTo(675, 300);
+            path.close();
+
+            paint.setColor(YELLOW);
+            canvas.drawPath(path, paint);
+
+            // BULLE DE DISCUSSION
+            paint.setColor(WHITE);
+            paint.setStyle(Paint.Style.FILL);
+
+            canvas.drawCircle(145, 125, 68, paint);
+
+            path.reset();
+            path.moveTo(105, 170);
+            path.lineTo(82, 205);
+            path.lineTo(132, 178);
+            path.close();
+
+            canvas.drawPath(path, paint);
+
+            // TROIS POINTS DANS LA BULLE
+            paint.setColor(GREEN);
+
+            canvas.drawCircle(112, 125, 9, paint);
+            canvas.drawCircle(145, 125, 9, paint);
+            canvas.drawCircle(178, 125, 9, paint);
+
+            // TEXTE YAPOLO SMS
+            drawText(canvas, "YAPOLO",
+                    435, 105, 51, GREEN,
+                    true, Paint.Align.CENTER);
+
+            drawText(canvas, "SMS",
+                    435, 195, 94, GREEN,
+                    true, Paint.Align.CENTER);
+
+            drawText(canvas, "Messages par carte SIM",
+                    435, 242, 29, BLACK,
+                    false, Paint.Align.CENTER);
+
+            // CERCLE BOUTON FLECHE
+            paint.setColor(GREEN);
+            paint.setStyle(Paint.Style.FILL);
+
+            canvas.drawCircle(715, 125, 43, paint);
+
+            // FLECHE BLANCHE
+            paint.setColor(WHITE);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(9);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+
+            path.reset();
+            path.moveTo(706, 106);
+            path.lineTo(725, 125);
+            path.lineTo(706, 144);
+
+            canvas.drawPath(path, paint);
+
+            canvas.restore();
+
+            // BORDER VERTE
+            paint.setColor(GREEN);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(5);
+
+            canvas.drawRoundRect(
+                    card, 38, 38, paint);
+
+            canvas.restore();
+        }
     }
 
+    // =====================================
     // SECTION SMS
+    // =====================================
 
     private void openSmsSection() {
 
-        String defaultSms = Telephony.Sms.getDefaultSmsPackage(this);
+        String defaultSms =
+                Telephony.Sms.getDefaultSmsPackage(this);
 
         if (getPackageName().equals(defaultSms)) {
-            startActivity(new Intent(this, SmsActivity.class));
+            startActivity(
+                    new Intent(this, SmsActivity.class));
             return;
         }
 
@@ -334,15 +466,20 @@ public class MainActivity extends Activity {
                         getSystemService(RoleManager.class);
 
                 if (roleManager != null &&
-                        roleManager.isRoleAvailable(RoleManager.ROLE_SMS)) {
+                        roleManager.isRoleAvailable(
+                                RoleManager.ROLE_SMS)) {
 
-                    if (!roleManager.isRoleHeld(RoleManager.ROLE_SMS)) {
+                    if (!roleManager.isRoleHeld(
+                            RoleManager.ROLE_SMS)) {
+
                         startActivityForResult(
                                 roleManager.createRequestRoleIntent(
                                         RoleManager.ROLE_SMS),
                                 REQUEST_SMS_ROLE);
+
                     } else {
-                        startActivity(new Intent(this, SmsActivity.class));
+                        startActivity(
+                                new Intent(this, SmsActivity.class));
                     }
                 }
 
@@ -355,65 +492,14 @@ public class MainActivity extends Activity {
                         Telephony.Sms.Intents.EXTRA_PACKAGE_NAME,
                         getPackageName());
 
-                startActivityForResult(intent, REQUEST_SMS_ROLE);
+                startActivityForResult(
+                        intent, REQUEST_SMS_ROLE);
             }
 
         } catch (Exception e) {
+
             Toast.makeText(this,
                     "Impossible de demander le rôle SMS.",
-                    Toast.LENGTH_LONG).show();
-        }
-    }
-
-    // SECTION APPEL
-
-    private void openCallSection() {
-
-        try {
-            TelecomManager telecomManager =
-                    (TelecomManager) getSystemService(TELECOM_SERVICE);
-
-            if (telecomManager != null &&
-                    getPackageName().equals(
-                            telecomManager.getDefaultDialerPackage())) {
-
-                startActivity(new Intent(this, DialerActivity.class));
-                return;
-            }
-
-            if (Build.VERSION.SDK_INT >= 29) {
-
-                RoleManager roleManager =
-                        getSystemService(RoleManager.class);
-
-                if (roleManager != null &&
-                        roleManager.isRoleAvailable(RoleManager.ROLE_DIALER)) {
-
-                    if (!roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
-                        startActivityForResult(
-                                roleManager.createRequestRoleIntent(
-                                        RoleManager.ROLE_DIALER),
-                                REQUEST_DIALER_ROLE);
-                    } else {
-                        startActivity(new Intent(this, DialerActivity.class));
-                    }
-                }
-
-            } else {
-
-                Intent intent = new Intent(
-                        TelecomManager.ACTION_CHANGE_DEFAULT_DIALER);
-
-                intent.putExtra(
-                        TelecomManager.EXTRA_CHANGE_DEFAULT_DIALER_PACKAGE_NAME,
-                        getPackageName());
-
-                startActivityForResult(intent, REQUEST_DIALER_ROLE);
-            }
-
-        } catch (Exception e) {
-            Toast.makeText(this,
-                    "Impossible de demander le rôle téléphone.",
                     Toast.LENGTH_LONG).show();
         }
     }
@@ -424,42 +510,32 @@ public class MainActivity extends Activity {
             int resultCode,
             Intent data) {
 
-        super.onActivityResult(requestCode, resultCode, data);
+        super.onActivityResult(
+                requestCode, resultCode, data);
 
         if (requestCode == REQUEST_SMS_ROLE) {
 
             if (getPackageName().equals(
                     Telephony.Sms.getDefaultSmsPackage(this))) {
 
-                startActivity(new Intent(this, SmsActivity.class));
+                startActivity(
+                        new Intent(this, SmsActivity.class));
 
             } else {
+
                 Toast.makeText(this,
                         "YAPOLO CHAT n'est pas l'application SMS par défaut.",
-                        Toast.LENGTH_LONG).show();
-            }
-
-        } else if (requestCode == REQUEST_DIALER_ROLE) {
-
-            TelecomManager tm =
-                    (TelecomManager) getSystemService(TELECOM_SERVICE);
-
-            if (tm != null && getPackageName().equals(
-                    tm.getDefaultDialerPackage())) {
-
-                startActivity(new Intent(this, DialerActivity.class));
-
-            } else {
-                Toast.makeText(this,
-                        "YAPOLO CHAT n'est pas l'application téléphone par défaut.",
                         Toast.LENGTH_LONG).show();
             }
         }
     }
 
+    // =====================================
     // YAPOLO NET : CONNEXION ET INSCRIPTION
+    // =====================================
 
     private void openNet() {
+
         if (auth.getCurrentUser() == null) {
             showLogin();
         } else {
@@ -468,10 +544,12 @@ public class MainActivity extends Activity {
     }
 
     private void showLogin() {
+
         setupLayout();
         makeHeader();
 
-        TextView heading = text("CONNEXION", 21, GREEN);
+        TextView heading = text(
+                "CONNEXION", 21, GREEN);
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
@@ -496,31 +574,43 @@ public class MainActivity extends Activity {
     }
 
     private void showRegister() {
+
         setupLayout();
         makeHeader();
 
-        TextView heading = text("CRÉER UN COMPTE", 21, GREEN);
+        TextView heading = text(
+                "CRÉER UN COMPTE", 21, GREEN);
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
         usernameInput = input("Nom d'utilisateur", 1);
         emailInput = input("Adresse e-mail", 33);
+
         passwordInput = input(
                 "Mot de passe (8 caractères minimum)", 129);
-        confirmInput = input("Confirmer le mot de passe", 129);
+
+        confirmInput = input(
+                "Confirmer le mot de passe", 129);
 
         makeStatus();
 
-        Button register = button("CRÉER MON COMPTE", GREEN);
-        Button back = button("RETOUR À LA CONNEXION", BLUE);
+        Button register = button(
+                "CRÉER MON COMPTE", GREEN);
+
+        Button back = button(
+                "RETOUR À LA CONNEXION", BLUE);
 
         register.setOnClickListener(v -> registerUser());
         back.setOnClickListener(v -> showLogin());
     }
 
     private void loginUser() {
-        String email = emailInput.getText().toString().trim();
-        String password = passwordInput.getText().toString();
+
+        String email =
+                emailInput.getText().toString().trim();
+
+        String password =
+                passwordInput.getText().toString();
 
         if (email.isEmpty() || password.isEmpty()) {
             status.setText(
@@ -532,6 +622,7 @@ public class MainActivity extends Activity {
 
         auth.signInWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
+
                     if (task.isSuccessful()) {
                         checkProfile();
                     } else {
@@ -542,12 +633,16 @@ public class MainActivity extends Activity {
     }
 
     private void registerUser() {
+
         String username =
                 usernameInput.getText().toString().trim();
+
         String email =
                 emailInput.getText().toString().trim();
+
         String password =
                 passwordInput.getText().toString();
+
         String confirm =
                 confirmInput.getText().toString();
 
@@ -559,6 +654,7 @@ public class MainActivity extends Activity {
 
         if (!android.util.Patterns.EMAIL_ADDRESS
                 .matcher(email).matches()) {
+
             status.setText("Adresse e-mail invalide.");
             return;
         }
@@ -579,6 +675,7 @@ public class MainActivity extends Activity {
 
         auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this, task -> {
+
                     if (task.isSuccessful()) {
                         saveProfile(username, email);
                     } else {
@@ -592,6 +689,7 @@ public class MainActivity extends Activity {
     }
 
     private void checkProfile() {
+
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
@@ -609,23 +707,30 @@ public class MainActivity extends Activity {
                 .document(user.getUid())
                 .get()
                 .addOnSuccessListener(document -> {
+
                     if (document.exists()) {
+
                         showNetPage(
                                 document.getString("username"));
+
                     } else {
                         showRegisterProfile();
                     }
                 })
                 .addOnFailureListener(e -> {
+
                     status.setText(
                             "ERREUR FIRESTORE : " + e.getMessage());
 
                     Button retry = button("RÉESSAYER", BLUE);
-                    retry.setOnClickListener(v -> checkProfile());
+
+                    retry.setOnClickListener(
+                            v -> checkProfile());
                 });
     }
 
     private void showRegisterProfile() {
+
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
@@ -636,21 +741,27 @@ public class MainActivity extends Activity {
         setupLayout();
         makeHeader();
 
-        TextView heading = text("VOTRE PROFIL", 21, GREEN);
+        TextView heading = text(
+                "VOTRE PROFIL", 21, GREEN);
         heading.setTypeface(null, Typeface.BOLD);
         layout.addView(heading);
 
         usernameInput = input(
                 "Choisissez votre nom d'utilisateur", 1);
+
         makeStatus();
 
-        Button save = button("ENREGISTRER LE PROFIL", GREEN);
+        Button save = button(
+                "ENREGISTRER LE PROFIL", GREEN);
+
         save.setOnClickListener(v -> {
+
             String username =
                     usernameInput.getText().toString().trim();
 
             if (!username.matches("[A-Za-z0-9_]{3,20}")) {
-                status.setText("Nom d'utilisateur invalide.");
+                status.setText(
+                        "Nom d'utilisateur invalide.");
                 return;
             }
 
@@ -658,7 +769,9 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void saveProfile(String username, String email) {
+    private void saveProfile(
+            String username, String email) {
+
         FirebaseUser user = auth.getCurrentUser();
 
         if (user == null) {
@@ -669,10 +782,13 @@ public class MainActivity extends Activity {
         status.setText("Enregistrement du profil...");
 
         Map<String, Object> profile = new HashMap<>();
+
         profile.put("uid", user.getUid());
         profile.put("username", username);
         profile.put("email", email);
-        profile.put("createdAt", FieldValue.serverTimestamp());
+        profile.put(
+                "createdAt",
+                FieldValue.serverTimestamp());
 
         db.collection("users")
                 .document(user.getUid())
@@ -685,10 +801,12 @@ public class MainActivity extends Activity {
     }
 
     private void showNetPage(String username) {
+
         setupLayout();
         makeHeader();
 
-        TextView heading = text("YAPOLO NET", 25, BLUE);
+        TextView heading = text(
+                "YAPOLO NET", 25, BLUE);
         heading.setTypeface(null, Typeface.BOLD);
         heading.setPadding(0, 15, 0, 20);
         layout.addView(heading);
@@ -697,24 +815,31 @@ public class MainActivity extends Activity {
                 "Bienvenue, " +
                 (username == null ? "" : username),
                 18, GREEN);
+
         layout.addView(welcome);
 
         TextView description = text(
                 "Messages, photos, fichiers audio et appels via Internet.",
                 15, BLACK);
+
         description.setPadding(10, 20, 10, 25);
         layout.addView(description);
 
         TextView statusText = text(
                 "YAPOLO NET est en cours de développement.",
                 15, BLUE);
+
         layout.addView(statusText);
 
         Button back = button(
                 "RETOUR À YAPOLO SIM", GREEN);
-        back.setOnClickListener(v -> showSimHome());
 
-        Button logout = button("SE DÉCONNECTER", BLACK);
+        back.setOnClickListener(
+                v -> showSimHome());
+
+        Button logout = button(
+                "SE DÉCONNECTER", BLACK);
+
         logout.setOnClickListener(v -> {
             auth.signOut();
             showSimHome();
