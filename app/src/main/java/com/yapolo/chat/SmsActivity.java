@@ -52,31 +52,20 @@ public class SmsActivity extends Activity {
     private ScrollView scrollView;
     private TextView subtitle;
     private EditText messageInput;
+    private EditText searchInput;
 
     private static final int SMS_PERMISSION_CODE = 100;
 
     private String currentNumber = null;
     private boolean conversationOpen = false;
     private boolean selectionMode = false;
+    private boolean conversationSelectionMode = false;
 
     private SharedPreferences preferences;
-
     private boolean statusReceiverRegistered = false;
 
-    private final BroadcastReceiver statusUpdateReceiver =
-            new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-
-            if (intent == null) return;
-
-            if (SmsStatusReceiver.ACTION_STATUS_UPDATED.equals(
-                    intent.getAction())) {
-
-                refreshConversationPreservingDraft();
-            }
-        }
-    };
+    private final Set<Long> selectedMessages = new HashSet<>();
+    private final Set<String> selectedConversations = new HashSet<>();
 
     private static final String PREFS = "YAPOLO_SMS_SETTINGS";
 
@@ -94,7 +83,17 @@ public class SmsActivity extends Activity {
     private static final int DEFAULT_RECEIVED_COLOR = 0xFFECECEC;
     private static final int DEFAULT_CHAT_BG = Color.WHITE;
 
-    private final Set<Long> selectedMessages = new HashSet<>();
+    private final BroadcastReceiver statusUpdateReceiver =
+            new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent != null &&
+                    SmsStatusReceiver.ACTION_STATUS_UPDATED.equals(
+                            intent.getAction())) {
+                refreshConversationPreservingDraft();
+            }
+        }
+    };
 
     private static class Conversation {
         String number;
@@ -109,8 +108,6 @@ public class SmsActivity extends Activity {
             this.type = type;
         }
     }
-
-    // BULLES AVEC QUEUE
 
     private static class BubbleDrawable extends Drawable {
 
@@ -148,12 +145,7 @@ public class SmsActivity extends Activity {
                 );
             }
 
-            canvas.drawRoundRect(
-                    bubble,
-                    radius,
-                    radius,
-                    paint
-            );
+            canvas.drawRoundRect(bubble, radius, radius, paint);
 
             Path tail = new Path();
 
@@ -162,28 +154,17 @@ public class SmsActivity extends Activity {
                         bounds.right - tailWidth - 20f,
                         bounds.bottom - tailWidth
                 );
-
-                tail.lineTo(
-                        bounds.right,
-                        bounds.bottom
-                );
-
+                tail.lineTo(bounds.right, bounds.bottom);
                 tail.lineTo(
                         bounds.right - tailWidth - 30f,
                         bounds.bottom - tailWidth
                 );
-
             } else {
                 tail.moveTo(
                         bounds.left + tailWidth + 20f,
                         bounds.bottom - tailWidth
                 );
-
-                tail.lineTo(
-                        bounds.left,
-                        bounds.bottom
-                );
-
+                tail.lineTo(bounds.left, bounds.bottom);
                 tail.lineTo(
                         bounds.left + tailWidth + 30f,
                         bounds.bottom - tailWidth
@@ -202,8 +183,7 @@ public class SmsActivity extends Activity {
 
         @Override
         public void setColorFilter(
-                android.graphics.ColorFilter filter
-        ) {
+                android.graphics.ColorFilter filter) {
             paint.setColorFilter(filter);
             invalidateSelf();
         }
@@ -213,6 +193,8 @@ public class SmsActivity extends Activity {
             return PixelFormat.TRANSLUCENT;
         }
     }
+
+    // ---------------- THEME ----------------
 
     private boolean isDarkMode() {
         return preferences.getBoolean(KEY_DARK_MODE, false);
@@ -241,13 +223,16 @@ public class SmsActivity extends Activity {
     private int adaptColor(int color) {
         if (!isDarkMode()) return color;
 
-        if (color == Color.WHITE || color == 0xFFF7F9F7
-                || color == 0xFFECECEC) {
+        if (color == Color.WHITE ||
+                color == 0xFFF7F9F7 ||
+                color == 0xFFECECEC) {
             return 0xFF303030;
         }
 
         return color;
     }
+
+    // ---------------- ACTIVITY ----------------
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -259,14 +244,11 @@ public class SmsActivity extends Activity {
         requestSmsPermissions();
     }
 
-    // RECEIVER YO KWAKIRA AMAHINDUKA YA RAPPORT SMS
-
     @Override
     protected void onResume() {
         super.onResume();
 
         if (!statusReceiverRegistered) {
-
             IntentFilter filter = new IntentFilter(
                     SmsStatusReceiver.ACTION_STATUS_UPDATED
             );
@@ -278,16 +260,12 @@ public class SmsActivity extends Activity {
                         Context.RECEIVER_NOT_EXPORTED
                 );
             } else {
-                registerReceiver(
-                        statusUpdateReceiver,
-                        filter
-                );
+                registerReceiver(statusUpdateReceiver, filter);
             }
 
             statusReceiverRegistered = true;
         }
 
-        // Gusubira gusoma status za SMS igihe app yongeye gufungurwa.
         if (conversationOpen && currentNumber != null) {
             refreshConversationPreservingDraft();
         }
@@ -295,40 +273,12 @@ public class SmsActivity extends Activity {
 
     @Override
     protected void onPause() {
-
         if (statusReceiverRegistered) {
             unregisterReceiver(statusUpdateReceiver);
             statusReceiverRegistered = false;
         }
 
         super.onPause();
-    }
-
-    // GUSUBIRAMWO GUSOMA SMS STATUS ATA GUTAKAZA DRAFT
-
-    private void refreshConversationPreservingDraft() {
-
-        if (!conversationOpen || currentNumber == null) {
-            return;
-        }
-
-        String draft = "";
-
-        if (messageInput != null) {
-            draft = messageInput.getText().toString();
-        }
-
-        showConversationPreservingSelection();
-
-        if (messageInput != null) {
-            messageInput.setText(draft);
-            messageInput.setSelection(messageInput.length());
-        }
-
-        if (scrollView != null) {
-            scrollView.post(() ->
-                    scrollView.fullScroll(View.FOCUS_DOWN));
-        }
     }
 
     private void requestSmsPermissions() {
@@ -359,6 +309,8 @@ public class SmsActivity extends Activity {
         }
     }
 
+    // ---------------- BASIC UI ----------------
+
     private GradientDrawable roundedBackground(int color, int radius) {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setColor(color);
@@ -367,8 +319,8 @@ public class SmsActivity extends Activity {
     }
 
     private TextView makeText(
-            String value, int size, int color, boolean bold
-    ) {
+            String value, int size, int color, boolean bold) {
+
         TextView text = new TextView(this);
         text.setText(value);
         text.setTextSize(size);
@@ -381,6 +333,16 @@ public class SmsActivity extends Activity {
         return text;
     }
 
+    private Button makeButton(String label, int color) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setTextColor(Color.WHITE);
+        button.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(color)
+        );
+        return button;
+    }
+
     private void createInterface() {
         mainLayout = new LinearLayout(this);
         mainLayout.setOrientation(LinearLayout.VERTICAL);
@@ -390,7 +352,7 @@ public class SmsActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(8, 12, 8, 12);
+        header.setPadding(8, 10, 8, 10);
         header.setBackground(roundedBackground(0xFF168447, 18));
 
         TextView title = makeText(
@@ -410,16 +372,72 @@ public class SmsActivity extends Activity {
         header.addView(settings);
         mainLayout.addView(header);
 
-        subtitle = makeText(
-                "MESSAGES SMS", 17, 0xFF1769AA, true
+        // YAPOLO NET BUTTON
+        Button netButton = new Button(this);
+        netButton.setText("🌐  YAPOLO NET  ›");
+        netButton.setTextSize(15);
+        netButton.setTextColor(Color.WHITE);
+        netButton.setTypeface(null, Typeface.BOLD);
+        netButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(0xFF1769AA)
         );
-        subtitle.setPadding(8, 15, 8, 12);
+
+        LinearLayout.LayoutParams netParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        netParams.setMargins(0, 8, 0, 4);
+
+        mainLayout.addView(netButton, netParams);
+
+        netButton.setOnClickListener(v -> openYapoloNet());
+
+        subtitle = makeText(
+                "DISCUSSIONS", 19, 0xFF1769AA, true
+        );
+        subtitle.setPadding(8, 10, 8, 8);
         mainLayout.addView(subtitle);
 
         toolbar = new LinearLayout(this);
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         mainLayout.addView(toolbar);
+
+        // SEARCH
+        searchInput = new EditText(this);
+        searchInput.setSingleLine(true);
+        searchInput.setTextSize(14);
+        searchInput.setHint("Rechercher une conversation...");
+        searchInput.setPadding(14, 5, 14, 5);
+        searchInput.setTextColor(primaryTextColor());
+        searchInput.setHintTextColor(secondaryTextColor());
+        searchInput.setBackground(
+                roundedBackground(inputColor(), 25)
+        );
+
+        LinearLayout.LayoutParams searchParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        searchParams.setMargins(0, 5, 0, 8);
+
+        mainLayout.addView(searchInput, searchParams);
+
+        searchInput.addTextChangedListener(
+                new android.text.TextWatcher() {
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(
+                    CharSequence s, int start, int before, int count) {
+                if (!conversationOpen &&
+                        !conversationSelectionMode) {
+                    loadMessagesFiltered(s.toString());
+                }
+            }
+
+            @Override
+            public void afterTextChanged(
+                    android.text.Editable s) {}
+        });
 
         scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
@@ -428,7 +446,7 @@ public class SmsActivity extends Activity {
         messagesLayout.setOrientation(LinearLayout.VERTICAL);
 
         float density = getResources().getDisplayMetrics().density;
-        int sidePadding = (int) (16 * density);
+        int sidePadding = (int) (12 * density);
 
         messagesLayout.setPadding(
                 sidePadding,
@@ -438,7 +456,6 @@ public class SmsActivity extends Activity {
         );
 
         messagesLayout.setBackgroundColor(pageColor());
-
         scrollView.addView(messagesLayout);
 
         mainLayout.addView(
@@ -452,25 +469,32 @@ public class SmsActivity extends Activity {
         composerLayout.setVisibility(View.GONE);
         mainLayout.addView(composerLayout);
 
-        Button back = new Button(this);
-        back.setText("RETOUR À YAPOLO SIM");
-        back.setOnClickListener(v -> finish());
-        mainLayout.addView(back);
-
         setContentView(mainLayout);
         updateToolbar();
     }
 
+    private void openYapoloNet() {
+        Intent intent = new Intent(this, MainActivity.class);
+
+        // MainActivity should read this extra to open YAPOLO NET.
+        intent.putExtra("EXTRA_OPEN_NET", true);
+
+        startActivity(intent);
+    }
+
+    // ---------------- TOOLBAR ----------------
+
     private void updateToolbar() {
+        if (toolbar == null) return;
+
         toolbar.removeAllViews();
 
         if (selectionMode) {
-            Button delete = new Button(this);
-            delete.setText("Supprimer (" + selectedMessages.size() + ")");
-            delete.setTextColor(Color.WHITE);
-            delete.setBackgroundTintList(
-                    android.content.res.ColorStateList.valueOf(0xFFC62828)
+            Button delete = makeButton(
+                    "Supprimer (" + selectedMessages.size() + ")",
+                    0xFFC62828
             );
+
             delete.setOnClickListener(v -> confirmDelete());
 
             toolbar.addView(delete,
@@ -481,13 +505,27 @@ public class SmsActivity extends Activity {
             cancel.setOnClickListener(v -> clearSelection());
             toolbar.addView(cancel);
 
-        } else if (!conversationOpen) {
-            Button newMessage = new Button(this);
-            newMessage.setText("+ Nouveau message");
-            newMessage.setTextColor(Color.WHITE);
-            newMessage.setBackgroundTintList(
-                    android.content.res.ColorStateList.valueOf(0xFF168447)
+        } else if (conversationSelectionMode) {
+            Button delete = makeButton(
+                    "Supprimer (" + selectedConversations.size() + ")",
+                    0xFFC62828
             );
+
+            delete.setOnClickListener(v -> confirmDeleteConversations());
+
+            toolbar.addView(delete,
+                    new LinearLayout.LayoutParams(0, -2, 1));
+
+            Button cancel = new Button(this);
+            cancel.setText("Annuler");
+            cancel.setOnClickListener(v -> clearConversationSelection());
+            toolbar.addView(cancel);
+
+        } else if (!conversationOpen) {
+            Button newMessage = makeButton(
+                    "+ Nouveau message", 0xFF168447
+            );
+
             newMessage.setOnClickListener(v -> showNewMessageDialog());
 
             toolbar.addView(newMessage,
@@ -501,13 +539,44 @@ public class SmsActivity extends Activity {
 
         } else {
             Button back = new Button(this);
-            back.setText("← Conversations");
+            back.setText("← Discussions");
             back.setOnClickListener(v -> loadMessages());
 
             toolbar.addView(back,
-                    new LinearLayout.LayoutParams(-1, -2));
+                    new LinearLayout.LayoutParams(0, -2, 1));
+
+            Button call = new Button(this);
+            call.setText("☎");
+            call.setTextSize(21);
+            call.setTextColor(0xFF168447);
+            call.setBackgroundColor(Color.TRANSPARENT);
+            call.setOnClickListener(v -> callCurrentContact());
+
+            toolbar.addView(call);
         }
     }
+
+    // ---------------- PHONE CALL ----------------
+
+    private void callCurrentContact() {
+        if (currentNumber == null || currentNumber.trim().isEmpty()) {
+            return;
+        }
+
+        try {
+            Intent intent = new Intent(
+                    Intent.ACTION_DIAL,
+                    Uri.fromParts("tel", currentNumber, null)
+            );
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this,
+                    "Impossible d'ouvrir le téléphone.",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    // ---------------- NUMBER / CONTACT ----------------
 
     private String normalizeNumber(String number) {
         if (number == null) return "";
@@ -516,7 +585,8 @@ public class SmsActivity extends Activity {
 
         if (digits.startsWith("00257")) {
             digits = digits.substring(5);
-        } else if (digits.startsWith("257") && digits.length() == 11) {
+        } else if (digits.startsWith("257") &&
+                digits.length() == 11) {
             digits = digits.substring(3);
         }
 
@@ -590,7 +660,16 @@ public class SmsActivity extends Activity {
         return number;
     }
 
+    // ---------------- CONVERSATION LIST ----------------
+
     private void loadMessages() {
+        String query = searchInput == null
+                ? "" : searchInput.getText().toString();
+
+        loadMessagesFiltered(query);
+    }
+
+    private void loadMessagesFiltered(String search) {
         if (checkSelfPermission(Manifest.permission.READ_SMS)
                 != PackageManager.PERMISSION_GRANTED) {
             return;
@@ -598,9 +677,10 @@ public class SmsActivity extends Activity {
 
         conversationOpen = false;
         currentNumber = null;
-        clearSelection();
+        selectionMode = false;
+        selectedMessages.clear();
 
-        subtitle.setText("CONVERSATIONS");
+        subtitle.setText("DISCUSSIONS");
         composerLayout.setVisibility(View.GONE);
         messageInput = null;
 
@@ -610,6 +690,7 @@ public class SmsActivity extends Activity {
         updateToolbar();
 
         Cursor cursor = null;
+
         LinkedHashMap<String, Conversation> conversations =
                 new LinkedHashMap<>();
 
@@ -636,24 +717,47 @@ public class SmsActivity extends Activity {
                 long date = cursor.getLong(2);
                 int type = cursor.getInt(3);
 
-                if (number == null || number.trim().isEmpty()) continue;
+                if (number == null || number.trim().isEmpty()) {
+                    continue;
+                }
 
                 String key = normalizeNumber(number);
                 if (key.isEmpty()) continue;
 
                 if (!conversations.containsKey(key)) {
-                    conversations.put(key,
-                            new Conversation(number, body, date, type));
+                    conversations.put(
+                            key,
+                            new Conversation(number, body, date, type)
+                    );
                 }
             }
 
-            if (conversations.isEmpty()) {
-                addMessageText("Aucune conversation SMS.");
-                return;
-            }
+            String term = search == null
+                    ? "" : search.trim().toLowerCase(Locale.ROOT);
+
+            int shown = 0;
 
             for (Conversation conversation : conversations.values()) {
-                addConversationCard(conversation);
+                String name = getContactName(conversation.number);
+
+                boolean matches = term.isEmpty()
+                        || name.toLowerCase(Locale.ROOT).contains(term)
+                        || conversation.number.toLowerCase(Locale.ROOT)
+                                .contains(term)
+                        || (conversation.body != null &&
+                                conversation.body.toLowerCase(
+                                        Locale.ROOT).contains(term));
+
+                if (matches) {
+                    addConversationCard(conversation);
+                    shown++;
+                }
+            }
+
+            if (shown == 0) {
+                addMessageText(term.isEmpty()
+                        ? "Aucune conversation SMS."
+                        : "Aucun résultat trouvé.");
             }
 
         } catch (Exception e) {
@@ -668,25 +772,38 @@ public class SmsActivity extends Activity {
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(10, 12, 10, 12);
-        card.setBackground(roundedBackground(panelColor(), 18));
+        card.setBackground(
+                roundedBackground(
+                        panelColor(), 18
+                )
+        );
 
         LinearLayout.LayoutParams cardParams =
                 new LinearLayout.LayoutParams(-1, -2);
+
         cardParams.setMargins(0, 4, 0, 5);
         card.setLayoutParams(cardParams);
 
+        String key = normalizeNumber(conversation.number);
         String contactName = getContactName(conversation.number);
 
         String avatarText = contactName.trim().isEmpty()
                 ? "?"
-                : contactName.substring(0, 1).toUpperCase(Locale.getDefault());
+                : contactName.substring(0, 1)
+                        .toUpperCase(Locale.getDefault());
 
-        TextView avatar = makeText(avatarText, 20, Color.WHITE, true);
+        TextView avatar = makeText(
+                avatarText, 20, Color.WHITE, true
+        );
+
         avatar.setGravity(Gravity.CENTER);
-        avatar.setBackground(roundedBackground(0xFF168447, 100));
+        avatar.setBackground(
+                roundedBackground(0xFF168447, 100)
+        );
 
         LinearLayout.LayoutParams avatarParams =
                 new LinearLayout.LayoutParams(48, 48);
+
         avatarParams.setMargins(0, 0, 12, 0);
         card.addView(avatar, avatarParams);
 
@@ -701,6 +818,7 @@ public class SmsActivity extends Activity {
                 conversation.body == null ? "" : conversation.body,
                 14, secondaryTextColor(), false
         );
+
         body.setMaxLines(1);
 
         details.addView(name);
@@ -713,14 +831,140 @@ public class SmsActivity extends Activity {
                 formatShortDate(conversation.date),
                 11, secondaryTextColor(), false
         );
+
         card.addView(date);
 
-        card.setOnClickListener(
-                v -> showConversation(conversation.number)
-        );
+        if (selectedConversations.contains(key)) {
+            card.setBackground(
+                    roundedBackground(0xFFFFE082, 18)
+            );
+        }
+
+        card.setOnClickListener(v -> {
+            if (conversationSelectionMode) {
+                toggleConversationSelection(key);
+            } else {
+                showConversation(conversation.number);
+            }
+        });
+
+        card.setOnLongClickListener(v -> {
+            if (!conversationSelectionMode) {
+                conversationSelectionMode = true;
+            }
+
+            toggleConversationSelection(key);
+            return true;
+        });
 
         messagesLayout.addView(card);
     }
+
+    // ---------------- SELECT / DELETE CONVERSATIONS ----------------
+
+    private void toggleConversationSelection(String key) {
+        if (selectedConversations.contains(key)) {
+            selectedConversations.remove(key);
+        } else {
+            selectedConversations.add(key);
+        }
+
+        if (selectedConversations.isEmpty()) {
+            conversationSelectionMode = false;
+        }
+
+        updateToolbar();
+        loadConversationCardsAgain();
+    }
+
+    private void loadConversationCardsAgain() {
+        if (searchInput != null) {
+            loadMessagesFiltered(
+                    searchInput.getText().toString()
+            );
+        }
+    }
+
+    private void clearConversationSelection() {
+        selectedConversations.clear();
+        conversationSelectionMode = false;
+        updateToolbar();
+        loadMessages();
+    }
+
+    private void confirmDeleteConversations() {
+        if (selectedConversations.isEmpty()) return;
+
+        new AlertDialog.Builder(this)
+                .setTitle("Supprimer les discussions")
+                .setMessage(
+                        "Voulez-vous supprimer " +
+                        selectedConversations.size() +
+                        " discussion(s) et tous leurs SMS ?"
+                )
+                .setPositiveButton("SUPPRIMER",
+                        (dialog, which) -> deleteSelectedConversations())
+                .setNegativeButton("ANNULER", null)
+                .show();
+    }
+
+    private void deleteSelectedConversations() {
+        int deleted = 0;
+
+        Cursor cursor = null;
+        ArrayList<Long> ids = new ArrayList<>();
+
+        try {
+            cursor = getContentResolver().query(
+                    Telephony.Sms.CONTENT_URI,
+                    new String[]{
+                            Telephony.Sms._ID,
+                            Telephony.Sms.ADDRESS
+                    },
+                    null, null, null
+            );
+
+            if (cursor != null) {
+                while (cursor.moveToNext()) {
+                    long id = cursor.getLong(0);
+                    String address = cursor.getString(1);
+
+                    if (address != null &&
+                            selectedConversations.contains(
+                                    normalizeNumber(address))) {
+                        ids.add(id);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+
+        for (Long id : ids) {
+            try {
+                deleted += getContentResolver().delete(
+                        Telephony.Sms.CONTENT_URI,
+                        Telephony.Sms._ID + "=?",
+                        new String[]{String.valueOf(id)}
+                );
+            } catch (Exception ignored) {
+            }
+        }
+
+        selectedConversations.clear();
+        conversationSelectionMode = false;
+
+        Toast.makeText(
+                this,
+                deleted + " message(s) supprimé(s).",
+                Toast.LENGTH_SHORT
+        ).show();
+
+        loadMessages();
+    }
+
+    // ---------------- OPEN CONVERSATION ----------------
 
     private int getConversationBackground(String number) {
         String key = KEY_CHAT_BG + normalizeNumber(number);
@@ -733,14 +977,21 @@ public class SmsActivity extends Activity {
         currentNumber = number;
 
         clearSelection();
+        clearConversationSelection();
 
         subtitle.setText(getContactName(number));
+
+        if (searchInput != null) {
+            searchInput.setVisibility(View.GONE);
+        }
+
         messagesLayout.setBackgroundColor(
                 getConversationBackground(number)
         );
-        messagesLayout.removeAllViews();
 
+        messagesLayout.removeAllViews();
         composerLayout.setVisibility(View.VISIBLE);
+
         updateToolbar();
 
         Cursor cursor = null;
@@ -765,7 +1016,9 @@ public class SmsActivity extends Activity {
                 while (cursor.moveToNext()) {
                     String address = cursor.getString(1);
 
-                    if (!normalizeNumber(address).equals(wanted)) continue;
+                    if (!normalizeNumber(address).equals(wanted)) {
+                        continue;
+                    }
 
                     long id = cursor.getLong(0);
                     String body = cursor.getString(2);
@@ -773,6 +1026,7 @@ public class SmsActivity extends Activity {
                     int type = cursor.getInt(4);
 
                     int status = Telephony.Sms.STATUS_NONE;
+
                     if (!cursor.isNull(5)) {
                         status = cursor.getInt(5);
                     }
@@ -807,6 +1061,7 @@ public class SmsActivity extends Activity {
         messageInput.setPadding(12, 8, 12, 8);
         messageInput.setTextColor(primaryTextColor());
         messageInput.setHintTextColor(secondaryTextColor());
+
         messageInput.setBackground(
                 roundedBackground(inputColor(), 30)
         );
@@ -835,16 +1090,19 @@ public class SmsActivity extends Activity {
         composerLayout.addView(line);
     }
 
-    // BULLES SMS : LARGEUR ADAPTEE AU TEXTE
+    // ---------------- CHAT BUBBLES ----------------
 
     private void addChatBubble(
-            long id, String body, long date, int type, int status
-    ) {
+            long id,
+            String body,
+            long date,
+            int type,
+            int status) {
+
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
 
         boolean sent = type == Telephony.Sms.MESSAGE_TYPE_SENT;
-
         row.setGravity(sent ? Gravity.RIGHT : Gravity.LEFT);
 
         int textSize = preferences.getInt(KEY_TEXT_SIZE, 16);
@@ -865,23 +1123,13 @@ public class SmsActivity extends Activity {
                 false
         );
 
-        LinearLayout.LayoutParams bubbleParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
+        float density = getResources()
+                .getDisplayMetrics().density;
 
-        bubble.setLayoutParams(bubbleParams);
+        int screenWidth = getResources()
+                .getDisplayMetrics().widthPixels;
 
-        int screenWidth =
-                getResources().getDisplayMetrics().widthPixels;
-
-        float density =
-                getResources().getDisplayMetrics().density;
-
-        int maxWidth = (int) (screenWidth * 0.75f);
-
-        bubble.setMaxWidth(maxWidth);
+        bubble.setMaxWidth((int) (screenWidth * 0.75f));
         bubble.setMinWidth(0);
         bubble.setHorizontallyScrolling(false);
         bubble.setSingleLine(false);
@@ -919,20 +1167,12 @@ public class SmsActivity extends Activity {
                 false
         );
 
-        if (sent
-                && status == Telephony.Sms.STATUS_COMPLETE
-                && showSentReport) {
-
+        if (sent &&
+                status == Telephony.Sms.STATUS_COMPLETE &&
+                showSentReport) {
             info.setTextColor(0xFF2196F3);
         }
 
-        LinearLayout.LayoutParams infoParams =
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-
-        info.setLayoutParams(infoParams);
         info.setGravity(sent ? Gravity.RIGHT : Gravity.LEFT);
 
         if (selectedMessages.contains(id)) {
@@ -947,7 +1187,9 @@ public class SmsActivity extends Activity {
         });
 
         bubble.setOnClickListener(v -> {
-            if (selectionMode) toggleSelection(id);
+            if (selectionMode) {
+                toggleSelection(id);
+            }
         });
 
         row.addView(bubble);
@@ -955,8 +1197,7 @@ public class SmsActivity extends Activity {
 
         LinearLayout.LayoutParams rowParams =
                 new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
+                        -1, -2
                 );
 
         rowParams.setMargins(0, 4, 0, 4);
@@ -965,10 +1206,17 @@ public class SmsActivity extends Activity {
         messagesLayout.addView(row);
     }
 
-    private void showMessageOptions(long id, String body, boolean sent) {
+    // ---------------- MESSAGE OPTIONS ----------------
+
+    private void showMessageOptions(
+            long id, String body, boolean sent) {
+
         String[] options = {
-                "Copier", "Répondre", "Modifier",
-                "Sélectionner", "Supprimer"
+                "Copier",
+                "Répondre",
+                "Utiliser comme nouveau message",
+                "Sélectionner",
+                "Supprimer"
         };
 
         new AlertDialog.Builder(this)
@@ -979,8 +1227,7 @@ public class SmsActivity extends Activity {
                     } else if (which == 1) {
                         replyToMessage();
                     } else if (which == 2) {
-                        if (sent) editMessage(body);
-                        else replyWithMessage(body);
+                        editMessage(body);
                     } else if (which == 3) {
                         selectionMode = true;
                         toggleSelection(id);
@@ -995,8 +1242,6 @@ public class SmsActivity extends Activity {
     }
 
     private void copyMessage(String body) {
-        if (body == null) body = "";
-
         ClipboardManager clipboard =
                 (ClipboardManager) getSystemService(
                         Context.CLIPBOARD_SERVICE
@@ -1004,11 +1249,14 @@ public class SmsActivity extends Activity {
 
         if (clipboard != null) {
             clipboard.setPrimaryClip(
-                    ClipData.newPlainText("SMS", body)
+                    ClipData.newPlainText(
+                            "SMS", body == null ? "" : body
+                    )
             );
 
-            Toast.makeText(this, "Message copié.",
-                    Toast.LENGTH_SHORT).show();
+            Toast.makeText(
+                    this, "Message copié.", Toast.LENGTH_SHORT
+            ).show();
         }
     }
 
@@ -1030,18 +1278,6 @@ public class SmsActivity extends Activity {
         }
     }
 
-    private void replyWithMessage(String body) {
-        if (messageInput == null) return;
-
-        messageInput.setText("");
-        messageInput.requestFocus();
-
-        Toast.makeText(this, "Andika inyishu yawe hano.",
-                Toast.LENGTH_SHORT).show();
-
-        replyToMessage();
-    }
-
     private void editMessage(String body) {
         if (messageInput == null) return;
 
@@ -1049,12 +1285,16 @@ public class SmsActivity extends Activity {
         messageInput.setSelection(messageInput.length());
         messageInput.requestFocus();
 
-        Toast.makeText(this,
-                "Hindura ubutumwa, hanyuma uburungike bushasha.",
-                Toast.LENGTH_LONG).show();
+        Toast.makeText(
+                this,
+                "Modifiez le texte puis envoyez-le.",
+                Toast.LENGTH_LONG
+        ).show();
 
         replyToMessage();
     }
+
+    // ---------------- MESSAGE SELECTION ----------------
 
     private void toggleSelection(long id) {
         if (selectedMessages.contains(id)) {
@@ -1076,6 +1316,8 @@ public class SmsActivity extends Activity {
 
     private void showConversationPreservingSelection() {
         String number = currentNumber;
+
+        if (number == null) return;
 
         messagesLayout.removeAllViews();
         messagesLayout.setBackgroundColor(
@@ -1103,7 +1345,10 @@ public class SmsActivity extends Activity {
 
                 while (cursor.moveToNext()) {
                     String address = cursor.getString(1);
-                    if (!normalizeNumber(address).equals(wanted)) continue;
+
+                    if (!normalizeNumber(address).equals(wanted)) {
+                        continue;
+                    }
 
                     long id = cursor.getLong(0);
                     String body = cursor.getString(2);
@@ -1111,7 +1356,10 @@ public class SmsActivity extends Activity {
                     int type = cursor.getInt(4);
 
                     int status = Telephony.Sms.STATUS_NONE;
-                    if (!cursor.isNull(5)) status = cursor.getInt(5);
+
+                    if (!cursor.isNull(5)) {
+                        status = cursor.getInt(5);
+                    }
 
                     addChatBubble(id, body, date, type, status);
                 }
@@ -1128,7 +1376,9 @@ public class SmsActivity extends Activity {
         selectedMessages.clear();
         selectionMode = false;
 
-        if (toolbar != null) updateToolbar();
+        if (toolbar != null) {
+            updateToolbar();
+        }
     }
 
     private void confirmDelete() {
@@ -1136,39 +1386,40 @@ public class SmsActivity extends Activity {
 
         new AlertDialog.Builder(this)
                 .setTitle("Supprimer les messages")
-                .setMessage("Voulez-vous supprimer "
-                        + selectedMessages.size() + " message(s) ?")
-                .setPositiveButton("SUPPRIMER",
-                        (dialog, which) -> deleteSelectedMessages())
+                .setMessage(
+                        "Voulez-vous supprimer " +
+                        selectedMessages.size() +
+                        " message(s) ?"
+                )
+                .setPositiveButton(
+                        "SUPPRIMER",
+                        (dialog, which) -> deleteSelectedMessages()
+                )
                 .setNegativeButton("ANNULER", null)
                 .show();
     }
 
     private void deleteSelectedMessages() {
-        if (checkSelfPermission(Manifest.permission.READ_SMS)
-                != PackageManager.PERMISSION_GRANTED) {
-            return;
-        }
-
         int deleted = 0;
 
         for (Long id : new HashSet<>(selectedMessages)) {
             try {
-                int result = getContentResolver().delete(
+                deleted += getContentResolver().delete(
                         Telephony.Sms.CONTENT_URI,
                         Telephony.Sms._ID + "=?",
                         new String[]{String.valueOf(id)}
                 );
-                deleted += result;
             } catch (Exception ignored) {
             }
         }
 
         clearSelection();
 
-        Toast.makeText(this,
+        Toast.makeText(
+                this,
                 deleted + " message(s) supprimé(s).",
-                Toast.LENGTH_SHORT).show();
+                Toast.LENGTH_SHORT
+        ).show();
 
         if (conversationOpen && currentNumber != null) {
             showConversation(currentNumber);
@@ -1177,6 +1428,8 @@ public class SmsActivity extends Activity {
         }
     }
 
+    // ---------------- NEW MESSAGE ----------------
+
     private void showNewMessageDialog() {
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -1184,7 +1437,10 @@ public class SmsActivity extends Activity {
 
         EditText number = new EditText(this);
         number.setHint("Numéro du destinataire");
-        number.setInputType(3);
+        number.setInputType(
+                android.text.InputType.TYPE_CLASS_PHONE
+        );
+
         layout.addView(number);
 
         new AlertDialog.Builder(this)
@@ -1197,18 +1453,24 @@ public class SmsActivity extends Activity {
                     if (!recipient.isEmpty()) {
                         showConversation(recipient);
                     } else {
-                        Toast.makeText(this,
+                        Toast.makeText(
+                                this,
                                 "Entrez un numéro valide.",
-                                Toast.LENGTH_SHORT).show();
+                                Toast.LENGTH_SHORT
+                        ).show();
                     }
                 })
                 .setNegativeButton("ANNULER", null)
                 .show();
     }
 
+    // ---------------- SEND SMS ----------------
+
     private PendingIntent createStatusPendingIntent(
-            String action, Uri messageUri, int requestCode
-    ) {
+            String action,
+            Uri messageUri,
+            int requestCode) {
+
         Intent intent = new Intent(this, SmsStatusReceiver.class);
         intent.setAction(action);
         intent.setData(messageUri);
@@ -1217,16 +1479,18 @@ public class SmsActivity extends Activity {
                 this,
                 requestCode,
                 intent,
-                PendingIntent.FLAG_UPDATE_CURRENT
-                        | PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT |
+                        PendingIntent.FLAG_IMMUTABLE
         );
     }
 
     private void sendSms(String number, String message) {
         if (number.isEmpty() || message.isEmpty()) {
-            Toast.makeText(this,
+            Toast.makeText(
+                    this,
                     "Veuillez remplir le numéro et le message.",
-                    Toast.LENGTH_LONG).show();
+                    Toast.LENGTH_LONG
+            ).show();
             return;
         }
 
@@ -1246,13 +1510,15 @@ public class SmsActivity extends Activity {
                     preferences.getBoolean(KEY_DELIVERY, true);
 
             ContentValues values = new ContentValues();
+
             values.put(Telephony.Sms.ADDRESS, number);
             values.put(Telephony.Sms.BODY, message);
             values.put(Telephony.Sms.DATE, System.currentTimeMillis());
             values.put(Telephony.Sms.READ, 1);
-            values.put(Telephony.Sms.TYPE,
-                    Telephony.Sms.MESSAGE_TYPE_SENT);
-
+            values.put(
+                    Telephony.Sms.TYPE,
+                    Telephony.Sms.MESSAGE_TYPE_SENT
+            );
             values.put(
                     Telephony.Sms.STATUS,
                     Telephony.Sms.STATUS_NONE
@@ -1264,9 +1530,11 @@ public class SmsActivity extends Activity {
             );
 
             if (sentUri == null) {
-                Toast.makeText(this,
+                Toast.makeText(
+                        this,
                         "Impossible d'enregistrer le SMS. Vérifiez que YAPOLO CHAT est l'application SMS par défaut.",
-                        Toast.LENGTH_LONG).show();
+                        Toast.LENGTH_LONG
+                ).show();
                 return;
             }
 
@@ -1275,10 +1543,14 @@ public class SmsActivity extends Activity {
             );
 
             SmsManager smsManager = SmsManager.getDefault();
-            ArrayList<String> parts = smsManager.divideMessage(message);
+            ArrayList<String> parts =
+                    smsManager.divideMessage(message);
 
-            ArrayList<PendingIntent> sentIntents = new ArrayList<>();
-            ArrayList<PendingIntent> deliveryIntents = new ArrayList<>();
+            ArrayList<PendingIntent> sentIntents =
+                    new ArrayList<>();
+
+            ArrayList<PendingIntent> deliveryIntents =
+                    new ArrayList<>();
 
             for (int i = 0; i < parts.size(); i++) {
                 sentIntents.add(createStatusPendingIntent(
@@ -1318,8 +1590,11 @@ public class SmsActivity extends Activity {
                 );
             }
 
-            Toast.makeText(this, "SMS en cours d'envoi...",
-                    Toast.LENGTH_SHORT).show();
+            Toast.makeText(
+                    this,
+                    "SMS en cours d'envoi...",
+                    Toast.LENGTH_SHORT
+            ).show();
 
             showConversation(number);
 
@@ -1327,8 +1602,10 @@ public class SmsActivity extends Activity {
             if (sentUri != null) {
                 try {
                     ContentValues failed = new ContentValues();
-                    failed.put(Telephony.Sms.STATUS,
-                            Telephony.Sms.STATUS_FAILED);
+                    failed.put(
+                            Telephony.Sms.STATUS,
+                            Telephony.Sms.STATUS_FAILED
+                    );
 
                     getContentResolver().update(
                             sentUri, failed, null, null
@@ -1337,13 +1614,15 @@ public class SmsActivity extends Activity {
                 }
             }
 
-            Toast.makeText(this,
+            Toast.makeText(
+                    this,
                     "Erreur d'envoi : " + e.getMessage(),
-                    Toast.LENGTH_LONG).show();
+                    Toast.LENGTH_LONG
+            ).show();
         }
     }
 
-    // PARAMÈTRES SMS
+    // ---------------- SETTINGS ----------------
 
     private void showSmsSettings() {
         LinearLayout layout = new LinearLayout(this);
@@ -1376,7 +1655,9 @@ public class SmsActivity extends Activity {
 
         Button appearance = new Button(this);
         appearance.setText("PERSONNALISER L'APPARENCE");
-        appearance.setOnClickListener(v -> showAppearanceSettings());
+        appearance.setOnClickListener(
+                v -> showAppearanceSettings()
+        );
 
         layout.addView(sentReport);
         layout.addView(deliveryReport);
@@ -1389,29 +1670,39 @@ public class SmsActivity extends Activity {
                 .setView(layout)
                 .setPositiveButton("ENREGISTRER", (dialog, which) -> {
                     preferences.edit()
-                            .putBoolean(KEY_SENT_REPORT,
-                                    sentReport.isChecked())
-                            .putBoolean(KEY_DELIVERY,
-                                    deliveryReport.isChecked())
-                            .putBoolean(KEY_SOUND,
-                                    notificationSound.isChecked())
-                            .putBoolean(KEY_VIBRATION,
-                                    notificationVibration.isChecked())
+                            .putBoolean(
+                                    KEY_SENT_REPORT,
+                                    sentReport.isChecked()
+                            )
+                            .putBoolean(
+                                    KEY_DELIVERY,
+                                    deliveryReport.isChecked()
+                            )
+                            .putBoolean(
+                                    KEY_SOUND,
+                                    notificationSound.isChecked()
+                            )
+                            .putBoolean(
+                                    KEY_VIBRATION,
+                                    notificationVibration.isChecked()
+                            )
                             .apply();
 
                     if (conversationOpen && currentNumber != null) {
                         showConversation(currentNumber);
                     }
 
-                    Toast.makeText(this,
+                    Toast.makeText(
+                            this,
                             "Paramètres enregistrés.",
-                            Toast.LENGTH_SHORT).show();
+                            Toast.LENGTH_SHORT
+                    ).show();
                 })
                 .setNegativeButton("ANNULER", null)
                 .show();
     }
 
-    // APPARENCE ET MODE SOMBRE
+    // ---------------- APPEARANCE ----------------
 
     private void showAppearanceSettings() {
         String[] options = {
@@ -1454,16 +1745,21 @@ public class SmsActivity extends Activity {
                 .setView(dark)
                 .setPositiveButton("ENREGISTRER", (dialog, which) -> {
                     preferences.edit()
-                            .putBoolean(KEY_DARK_MODE, dark.isChecked())
+                            .putBoolean(
+                                    KEY_DARK_MODE,
+                                    dark.isChecked()
+                            )
                             .apply();
 
                     refreshTheme();
 
-                    Toast.makeText(this,
+                    Toast.makeText(
+                            this,
                             dark.isChecked()
                                     ? "Mode sombre activé."
                                     : "Mode clair activé.",
-                            Toast.LENGTH_SHORT).show();
+                            Toast.LENGTH_SHORT
+                    ).show();
                 })
                 .setNegativeButton("ANNULER", null)
                 .show();
@@ -1471,6 +1767,7 @@ public class SmsActivity extends Activity {
 
     private void refreshTheme() {
         mainLayout.setBackgroundColor(pageColor());
+        messagesLayout.setBackgroundColor(pageColor());
 
         if (conversationOpen && currentNumber != null) {
             showConversation(currentNumber);
@@ -1481,15 +1778,21 @@ public class SmsActivity extends Activity {
 
     private void showConversationBackgrounds() {
         if (!conversationOpen || currentNumber == null) {
-            Toast.makeText(this,
+            Toast.makeText(
+                    this,
                     "Ouvrez d'abord une conversation.",
-                    Toast.LENGTH_SHORT).show();
+                    Toast.LENGTH_SHORT
+            ).show();
             return;
         }
 
         String[] names = {
-                "Blanc", "Vert clair", "Bleu clair",
-                "Crème", "Gris clair", "Noir doux"
+                "Blanc",
+                "Vert clair",
+                "Bleu clair",
+                "Crème",
+                "Gris clair",
+                "Noir doux"
         };
 
         int[] colors = {
@@ -1504,8 +1807,8 @@ public class SmsActivity extends Activity {
         new AlertDialog.Builder(this)
                 .setTitle("Fond de conversation")
                 .setItems(names, (dialog, which) -> {
-                    String key = KEY_CHAT_BG
-                            + normalizeNumber(currentNumber);
+                    String key = KEY_CHAT_BG +
+                            normalizeNumber(currentNumber);
 
                     preferences.edit()
                             .putInt(key, colors[which])
@@ -1514,28 +1817,31 @@ public class SmsActivity extends Activity {
                     messagesLayout.setBackgroundColor(
                             getConversationBackground(currentNumber)
                     );
-
-                    Toast.makeText(this,
-                            "Fond de conversation modifié.",
-                            Toast.LENGTH_SHORT).show();
                 })
-                .setNeutralButton("Réinitialiser", (dialog, which) -> {
-                    String key = KEY_CHAT_BG
-                            + normalizeNumber(currentNumber);
+                .setNeutralButton(
+                        "Réinitialiser",
+                        (dialog, which) -> {
+                            String key = KEY_CHAT_BG +
+                                    normalizeNumber(currentNumber);
 
-                    preferences.edit().remove(key).apply();
+                            preferences.edit().remove(key).apply();
 
-                    messagesLayout.setBackgroundColor(
-                            getConversationBackground(currentNumber)
-                    );
-                })
+                            messagesLayout.setBackgroundColor(
+                                    getConversationBackground(currentNumber)
+                            );
+                        }
+                )
                 .show();
     }
 
     private void showBubbleColorPicker(boolean sent) {
         String[] names = {
-                "Vert", "Bleu", "Blanc",
-                "Jaune clair", "Rose clair", "Gris"
+                "Vert",
+                "Bleu",
+                "Blanc",
+                "Jaune clair",
+                "Rose clair",
+                "Gris"
         };
 
         int[] colors = {
@@ -1548,12 +1854,15 @@ public class SmsActivity extends Activity {
         };
 
         new AlertDialog.Builder(this)
-                .setTitle(sent
-                        ? "Couleur des messages envoyés"
-                        : "Couleur des messages reçus")
+                .setTitle(
+                        sent
+                                ? "Couleur des messages envoyés"
+                                : "Couleur des messages reçus"
+                )
                 .setItems(names, (dialog, which) -> {
                     String key = sent
-                            ? KEY_SENT_COLOR : KEY_RECEIVED_COLOR;
+                            ? KEY_SENT_COLOR
+                            : KEY_RECEIVED_COLOR;
 
                     preferences.edit()
                             .putInt(key, colors[which])
@@ -1563,15 +1872,21 @@ public class SmsActivity extends Activity {
                         showConversation(currentNumber);
                     }
 
-                    Toast.makeText(this, "Couleur modifiée.",
-                            Toast.LENGTH_SHORT).show();
+                    Toast.makeText(
+                            this,
+                            "Couleur modifiée.",
+                            Toast.LENGTH_SHORT
+                    ).show();
                 })
                 .show();
     }
 
     private void showTextSizePicker() {
         String[] sizes = {
-                "Petit", "Normal", "Grand", "Très grand"
+                "Petit",
+                "Normal",
+                "Grand",
+                "Très grand"
         };
 
         int[] values = {14, 16, 18, 20};
@@ -1587,9 +1902,11 @@ public class SmsActivity extends Activity {
                         showConversation(currentNumber);
                     }
 
-                    Toast.makeText(this,
+                    Toast.makeText(
+                            this,
                             "Taille du texte modifiée.",
-                            Toast.LENGTH_SHORT).show();
+                            Toast.LENGTH_SHORT
+                    ).show();
                 })
                 .show();
     }
@@ -1602,7 +1919,9 @@ public class SmsActivity extends Activity {
         editor.remove(KEY_TEXT_SIZE);
 
         if (currentNumber != null) {
-            editor.remove(KEY_CHAT_BG + normalizeNumber(currentNumber));
+            editor.remove(
+                    KEY_CHAT_BG + normalizeNumber(currentNumber)
+            );
         }
 
         editor.apply();
@@ -1611,8 +1930,37 @@ public class SmsActivity extends Activity {
             showConversation(currentNumber);
         }
 
-        Toast.makeText(this, "Apparence réinitialisée.",
-                Toast.LENGTH_SHORT).show();
+        Toast.makeText(
+                this,
+                "Apparence réinitialisée.",
+                Toast.LENGTH_SHORT
+        ).show();
+    }
+
+    // ---------------- UTILITIES ----------------
+
+    private void refreshConversationPreservingDraft() {
+        if (!conversationOpen || currentNumber == null) {
+            return;
+        }
+
+        String draft = "";
+
+        if (messageInput != null) {
+            draft = messageInput.getText().toString();
+        }
+
+        showConversationPreservingSelection();
+
+        if (messageInput != null) {
+            messageInput.setText(draft);
+            messageInput.setSelection(messageInput.length());
+        }
+
+        if (scrollView != null) {
+            scrollView.post(() ->
+                    scrollView.fullScroll(View.FOCUS_DOWN));
+        }
     }
 
     private String formatShortDate(long date) {
@@ -1620,11 +1968,13 @@ public class SmsActivity extends Activity {
 
         if (android.text.format.DateUtils.isToday(date)) {
             format = new SimpleDateFormat(
-                    "HH:mm", Locale.getDefault()
+                    "HH:mm",
+                    Locale.getDefault()
             );
         } else {
             format = new SimpleDateFormat(
-                    "dd/MM HH:mm", Locale.getDefault()
+                    "dd/MM HH:mm",
+                    Locale.getDefault()
             );
         }
 
@@ -1651,6 +2001,9 @@ public class SmsActivity extends Activity {
                 loadMessages();
             }
 
+        } else if (conversationSelectionMode) {
+            clearConversationSelection();
+
         } else if (conversationOpen) {
             loadMessages();
 
@@ -1663,10 +2016,12 @@ public class SmsActivity extends Activity {
     public void onRequestPermissionsResult(
             int requestCode,
             String[] permissions,
-            int[] grantResults
-    ) {
+            int[] grantResults) {
+
         super.onRequestPermissionsResult(
-                requestCode, permissions, grantResults
+                requestCode,
+                permissions,
+                grantResults
         );
 
         if (requestCode == SMS_PERMISSION_CODE) {
@@ -1679,9 +2034,11 @@ public class SmsActivity extends Activity {
             if (smsGranted) {
                 loadMessages();
             } else {
-                Toast.makeText(this,
+                Toast.makeText(
+                        this,
                         "Les autorisations SMS sont nécessaires.",
-                        Toast.LENGTH_LONG).show();
+                        Toast.LENGTH_LONG
+                ).show();
             }
         }
     }
