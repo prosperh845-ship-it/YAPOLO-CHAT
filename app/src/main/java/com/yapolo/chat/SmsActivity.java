@@ -1,4 +1,3 @@
-
 package com.yapolo.chat;
 
 import android.app.Activity;
@@ -475,10 +474,7 @@ public class SmsActivity extends Activity {
 
     private void openYapoloNet() {
         Intent intent = new Intent(this, MainActivity.class);
-
-        // MainActivity should read this extra to open YAPOLO NET.
         intent.putExtra("EXTRA_OPEN_NET", true);
-
         startActivity(intent);
     }
 
@@ -680,6 +676,10 @@ public class SmsActivity extends Activity {
         selectionMode = false;
         selectedMessages.clear();
 
+        if (searchInput != null) {
+            searchInput.setVisibility(View.VISIBLE);
+        }
+
         subtitle.setText("DISCUSSIONS");
         composerLayout.setVisibility(View.GONE);
         messageInput = null;
@@ -773,9 +773,7 @@ public class SmsActivity extends Activity {
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(10, 12, 10, 12);
         card.setBackground(
-                roundedBackground(
-                        panelColor(), 18
-                )
+                roundedBackground(panelColor(), 18)
         );
 
         LinearLayout.LayoutParams cardParams =
@@ -1196,9 +1194,7 @@ public class SmsActivity extends Activity {
         row.addView(info);
 
         LinearLayout.LayoutParams rowParams =
-                new LinearLayout.LayoutParams(
-                        -1, -2
-                );
+                new LinearLayout.LayoutParams(-1, -2);
 
         rowParams.setMargins(0, 4, 0, 4);
         row.setLayoutParams(rowParams);
@@ -1469,11 +1465,25 @@ public class SmsActivity extends Activity {
     private PendingIntent createStatusPendingIntent(
             String action,
             Uri messageUri,
-            int requestCode) {
+            int requestCode,
+            int partIndex,
+            int partCount) {
 
         Intent intent = new Intent(this, SmsStatusReceiver.class);
         intent.setAction(action);
         intent.setData(messageUri);
+
+        // Identifie la partie du SMS multipart.
+        intent.putExtra(
+                SmsStatusReceiver.EXTRA_PART_INDEX,
+                partIndex
+        );
+
+        // Nombre total de parties du SMS.
+        intent.putExtra(
+                SmsStatusReceiver.EXTRA_PART_COUNT,
+                partCount
+        );
 
         return PendingIntent.getBroadcast(
                 this,
@@ -1543,8 +1553,11 @@ public class SmsActivity extends Activity {
             );
 
             SmsManager smsManager = SmsManager.getDefault();
+
             ArrayList<String> parts =
                     smsManager.divideMessage(message);
+
+            int partCount = parts.size();
 
             ArrayList<PendingIntent> sentIntents =
                     new ArrayList<>();
@@ -1552,27 +1565,36 @@ public class SmsActivity extends Activity {
             ArrayList<PendingIntent> deliveryIntents =
                     new ArrayList<>();
 
-            for (int i = 0; i < parts.size(); i++) {
-                sentIntents.add(createStatusPendingIntent(
+            for (int i = 0; i < partCount; i++) {
+
+                // Rapport d'envoi pour chaque partie.
+                PendingIntent sentPending = createStatusPendingIntent(
                         SmsStatusReceiver.ACTION_SENT,
                         sentUri,
-                        requestCode + i
-                ));
+                        requestCode + i,
+                        i,
+                        partCount
+                );
 
+                sentIntents.add(sentPending);
+
+                // Rapport de livraison pour chaque partie.
                 PendingIntent deliveryPending = null;
 
                 if (deliveryEnabled) {
                     deliveryPending = createStatusPendingIntent(
                             SmsStatusReceiver.ACTION_DELIVERED,
                             sentUri,
-                            requestCode + 1000 + i
+                            requestCode + 1000 + i,
+                            i,
+                            partCount
                     );
                 }
 
                 deliveryIntents.add(deliveryPending);
             }
 
-            if (parts.size() > 1) {
+            if (partCount > 1) {
                 smsManager.sendMultipartTextMessage(
                         number,
                         null,
