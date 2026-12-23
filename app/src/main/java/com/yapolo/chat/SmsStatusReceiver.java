@@ -6,11 +6,15 @@ import android.content.BroadcastReceiver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import android.util.Log;
+
+import java.util.HashSet;
+import java.util.Set;
 
 public class SmsStatusReceiver extends BroadcastReceiver {
 
@@ -24,6 +28,13 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
     public static final String ACTION_STATUS_UPDATED =
             "com.yapolo.chat.STATUS_UPDATED";
+
+    // Extras zizotangwa na SmsActivity.
+    public static final String EXTRA_PART_INDEX = "part_index";
+    public static final String EXTRA_PART_COUNT = "part_count";
+
+    private static final String PREFS_NAME =
+            "YAPOLO_SMS_DELIVERY_TRACKER";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -39,24 +50,21 @@ public class SmsStatusReceiver extends BroadcastReceiver {
         }
 
         try {
+
             if (ACTION_SENT.equals(action)) {
+
+                int currentStatus =
+                        getCurrentStatus(context, messageUri);
 
                 if (getResultCode() == Activity.RESULT_OK) {
 
-                    // Ne jamais remplacer STATUS_COMPLETE.
-                    int currentStatus = getCurrentStatus(
-                            context, messageUri
-                    );
-
+                    // Ne jamais remplacer une livraison déjà confirmée.
                     if (currentStatus != Telephony.Sms.STATUS_COMPLETE) {
-                        ContentValues values = new ContentValues();
-                        values.put(
-                                Telephony.Sms.STATUS,
-                                Telephony.Sms.STATUS_NONE
-                        );
 
-                        context.getContentResolver().update(
-                                messageUri, values, null, null
+                        updateStatus(
+                                context,
+                                messageUri,
+                                Telephony.Sms.STATUS_NONE
                         );
                     }
 
@@ -64,19 +72,12 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
                 } else {
 
-                    int currentStatus = getCurrentStatus(
-                            context, messageUri
-                    );
-
                     if (currentStatus != Telephony.Sms.STATUS_COMPLETE) {
-                        ContentValues values = new ContentValues();
-                        values.put(
-                                Telephony.Sms.STATUS,
-                                Telephony.Sms.STATUS_FAILED
-                        );
 
-                        context.getContentResolver().update(
-                                messageUri, values, null, null
+                        updateStatus(
+                                context,
+                                messageUri,
+                                Telephony.Sms.STATUS_FAILED
                         );
                     }
 
@@ -113,35 +114,58 @@ public class SmsStatusReceiver extends BroadcastReceiver {
 
                 int deliveryStatus = report.getStatus();
 
-                // 0 à 31 : livraison confirmée.
-                if (deliveryStatus >= 0 && deliveryStatus <= 31) {
+                // 0 à 31 : livraison confirmée par le réseau.
+                if (deliveryStatus < 0 || deliveryStatus > 31) {
 
-                    ContentValues values = new ContentValues();
-                    values.put(
-                            Telephony.Sms.STATUS,
-                            Telephony.Sms.STATUS_COMPLETE
-                    );
-
-                    int updated = context.getContentResolver().update(
-                            messageUri,
-                            values,
-                            null,
-                            null
-                    );
-
-                    Log.d(TAG,
-                            "Livraison confirmée. Messages mis à jour : "
-                                    + updated);
-
-                    if (updated > 0) {
-                        notifyActivity(context);
-                    }
-
-                } else {
                     Log.w(TAG,
                             "Livraison non confirmée. Statut : "
                                     + deliveryStatus);
+                    return;
                 }
+
+                int partIndex = intent.getIntExtra(
+                        EXTRA_PART_INDEX, 0
+                );
+
+                int partCount = intent.getIntExtra(
+                        EXTRA_PART_COUNT, 1
+                );
+
+                if (partCount < 1) partCount = 1;
+
+                if (partIndex < 0 || partIndex >= partCount) {
+                    Log.e(TAG, "Index de partie SMS invalide.");
+                    return;
+                }
+
+                boolean allDelivered = registerDeliveredPart(
+                        context,
+                        messageUri,
+                        partIndex,
+                        partCount
+                );
+
+                if (allDelivered) {
+
+                    updateStatus(
+                            context,
+                            messageUri,
+                            Telephony.Sms.STATUS_COMPLETE
+                    );
+
+                    Log.d(TAG,
+                            "Toutes les parties SMS sont livrées.");
+
+                } else {
+
+                    Log.d(TAG,
+                            "Partie livrée : "
+                                    + (partIndex + 1)
+                                    + "/"
+                                    + partCount);
+                }
+
+                notifyActivity(context);
             }
 
         } catch (Exception e) {
@@ -149,11 +173,89 @@ public class SmsStatusReceiver extends BroadcastReceiver {
         }
     }
 
-    private int getCurrentStatus(Context context, Uri uri) {
+    private boolean registerDeliveredPart(
+            Context context,
+            Uri messageUri,
+            int partIndex,
+            int partCount
+    ) {
+
+        SharedPreferences prefs = context.getSharedPreferences(
+                PREFS_NAME,
+                Context.MODE_PRIVATE
+        );
+
+        String key = "delivery_" + messageUri.toString();
+
+        String saved = prefs.getString(key, "");
+
+        Set<Integer> deliveredParts = new HashSet<>();
+
+        if (!saved.isEmpty()) {
+
+            String[] values = saved.split(",");
+
+            for (String value : values) {
+                try {
+                    deliveredParts.add(Integer.parseInt(value));
+                } catch (NumberFormatException ignored) {
+                    // Ignore les anciennes valeurs invalides.
+                }
+            }
+        }
+
+        // Ajouter l'index sans compter deux fois le même rapport.
+        deliveredParts.add(partIndex);
+
+        StringBuilder result = new StringBuilder();
+
+        for (Integer index : deliveredParts) {
+            if (result.length() > 0) {
+                result.append(",");
+            }
+            result.append(index);
+        }
+
+        prefs.edit()
+                .putString(key, result.toString())
+                .apply();
+
+        Log.d(TAG,
+                "Parties confirmées : "
+                        + deliveredParts.size()
+                        + "/"
+                        + partCount);
+
+        return deliveredParts.size() >= partCount;
+    }
+
+    private void updateStatus(
+            Context context,
+            Uri messageUri,
+            int status
+    ) {
+
+        ContentValues values = new ContentValues();
+
+        values.put(Telephony.Sms.STATUS, status);
+
+        context.getContentResolver().update(
+                messageUri,
+                values,
+                null,
+                null
+        );
+    }
+
+    private int getCurrentStatus(
+            Context context,
+            Uri uri
+    ) {
 
         Cursor cursor = null;
 
         try {
+
             cursor = context.getContentResolver().query(
                     uri,
                     new String[]{Telephony.Sms.STATUS},
@@ -163,16 +265,23 @@ public class SmsStatusReceiver extends BroadcastReceiver {
             );
 
             if (cursor != null && cursor.moveToFirst()) {
+
                 if (!cursor.isNull(0)) {
                     return cursor.getInt(0);
                 }
             }
 
         } catch (Exception e) {
-            Log.e(TAG, "Impossible de lire le statut actuel.", e);
+
+            Log.e(TAG,
+                    "Impossible de lire le statut actuel.",
+                    e);
 
         } finally {
-            if (cursor != null) cursor.close();
+
+            if (cursor != null) {
+                cursor.close();
+            }
         }
 
         return Telephony.Sms.STATUS_NONE;
@@ -181,6 +290,7 @@ public class SmsStatusReceiver extends BroadcastReceiver {
     private void notifyActivity(Context context) {
 
         Intent refresh = new Intent(ACTION_STATUS_UPDATED);
+
         refresh.setPackage(context.getPackageName());
 
         context.sendBroadcast(refresh);
