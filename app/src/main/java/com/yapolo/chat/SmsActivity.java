@@ -371,7 +371,6 @@ public class SmsActivity extends Activity {
         header.addView(settings);
         mainLayout.addView(header);
 
-        // YAPOLO NET BUTTON
         Button netButton = new Button(this);
         netButton.setText("🌐  YAPOLO NET  ›");
         netButton.setTextSize(15);
@@ -386,7 +385,6 @@ public class SmsActivity extends Activity {
         netParams.setMargins(0, 8, 0, 4);
 
         mainLayout.addView(netButton, netParams);
-
         netButton.setOnClickListener(v -> openYapoloNet());
 
         subtitle = makeText(
@@ -400,7 +398,6 @@ public class SmsActivity extends Activity {
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         mainLayout.addView(toolbar);
 
-        // SEARCH
         searchInput = new EditText(this);
         searchInput.setSingleLine(true);
         searchInput.setTextSize(14);
@@ -971,11 +968,19 @@ public class SmsActivity extends Activity {
     }
 
     private void showConversation(String number) {
+
+        // CORRECTION:
+        // Ntitwongere guhamagara clearConversationSelection()
+        // kuko yo yasubiza activity ku rutonde rw'ibiganiro.
+
         conversationOpen = true;
         currentNumber = number;
 
-        clearSelection();
-        clearConversationSelection();
+        selectedMessages.clear();
+        selectionMode = false;
+
+        selectedConversations.clear();
+        conversationSelectionMode = false;
 
         subtitle.setText(getContactName(number));
 
@@ -1121,8 +1126,7 @@ public class SmsActivity extends Activity {
                 false
         );
 
-        float density = getResources()
-                .getDisplayMetrics().density;
+        float density = getResources().getDisplayMetrics().density;
 
         int screenWidth = getResources()
                 .getDisplayMetrics().widthPixels;
@@ -1473,13 +1477,11 @@ public class SmsActivity extends Activity {
         intent.setAction(action);
         intent.setData(messageUri);
 
-        // Identifie la partie du SMS multipart.
         intent.putExtra(
                 SmsStatusReceiver.EXTRA_PART_INDEX,
                 partIndex
         );
 
-        // Nombre total de parties du SMS.
         intent.putExtra(
                 SmsStatusReceiver.EXTRA_PART_COUNT,
                 partCount
@@ -1567,7 +1569,6 @@ public class SmsActivity extends Activity {
 
             for (int i = 0; i < partCount; i++) {
 
-                // Rapport d'envoi pour chaque partie.
                 PendingIntent sentPending = createStatusPendingIntent(
                         SmsStatusReceiver.ACTION_SENT,
                         sentUri,
@@ -1578,7 +1579,6 @@ public class SmsActivity extends Activity {
 
                 sentIntents.add(sentPending);
 
-                // Rapport de livraison pour chaque partie.
                 PendingIntent deliveryPending = null;
 
                 if (deliveryEnabled) {
@@ -2018,7 +2018,7 @@ public class SmsActivity extends Activity {
             clearSelection();
 
             if (conversationOpen && currentNumber != null) {
-                showConversation(currentNumber);
+                showConversationPreservingSelection();
             } else {
                 loadMessages();
             }
